@@ -1,2 +1,3 @@
-# tempted2die.github.io
-The tempted2die Android app
+# tempted2die
+
+The download site for the tempted2die Android app: https://tempted2die.github.io
