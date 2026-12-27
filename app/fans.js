@@ -56,11 +56,11 @@
     A.render(); A.stopMusic(); sound.src = s.p; var p = sound.play(); if (p) p.catch(function () { });
   }
   A.pages.quiz = function () {
-    A.theme('#f52fd2'); A.leave = function () { sound.pause(); };
+    A.theme('#4a55d6'); A.leave = function () { sound.pause(); };
     var best = A.store('quiz') || 0;
     if (!q || q.done) return A.topBack('Guess the song') + '<div class="pad"><h1 class="big">' + (q ? q.score + ' of ' + q.list.length : 'Know the songs?') + '</h1><p class="sub">' +
       (q ? (q.score === q.list.length ? 'Perfect run. Nobody can tell you anything.' : q.score >= q.list.length * .6 ? 'You\'ve been listening.' : 'Go put 3DIE on and come back.') : 'You hear a preview. Pick the title.') + (best ? '<br>Your best: ' + best : '') + (A.quizNote ? '<br><span id="earned">' + esc(A.quizNote(q)) + '</span>' : '') +
-      '</p><div class="acts"><button class="btn fill" data-qstart>' + A.svg('play') + (q ? 'Play again' : 'Start') + '</button></div></div>';
+      '</p><div class="acts"><button class="btn fill" data-qstart>' + A.svg('play') + (q ? 'Play again' : 'Start') + '</button>' + (A.game ? '<button class="btn" data-go="play:board">This week\'s scores</button>' : '') + '</div></div>';
     var s = q.list[q.n], done = q.pick !== null;
     return A.topBack('Guess the song') + '<p class="pad sub" style="margin:0 0 6px">Song ' + (q.n + 1) + ' of ' + q.list.length + ', ' + q.score + ' right</p><h1 class="big mid pad" style="padding-bottom:22px">' + (done ? (q.opts[q.pick] === s ? 'Yep.' : 'Nope.') : 'What is it?') + '</h1><div class="opts">' +
       q.opts.map(function (o, i) { return '<button class="btn' + (done ? o === s ? ' yes' : i === q.pick ? ' no' : '' : '') + '" data-qpick="' + i + '"' + (done ? ' disabled style="opacity:' + (o === s ? 1 : .55) + '"' : '') + '>' + esc(o.t) + '</button>'; }).join('') + '</div>' +
@@ -104,5 +104,5 @@
     else return false;
     return true;
   };
-  A.click = A.fanClick;
+  A.click = function (b, a) { return A.fanClick(b, a) || (A.gameClick ? A.gameClick(b, a) : false); };
 })();

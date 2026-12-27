@@ -31,9 +31,9 @@
   }
   function req(path, opt) { return token().then(function (t) { return http(path, opt, t); }); }
   function rpc(fn, args) { return req('/rest/v1/rpc/' + fn, { json: args || {} }); }
-  function sign(paths) {
+  function sign(paths, bucket) {
     paths = paths.filter(Boolean); if (!paths.length) return Promise.resolve({});
-    return req('/storage/v1/object/sign/drops', { json: { expiresIn: 7200, paths: paths } }).then(function (l) { var m = {}; (l || []).forEach(function (x) { if (x.signedURL) m[x.path] = C.url + '/storage/v1' + x.signedURL; }); return m; }).catch(function () { return {}; });
+    return req('/storage/v1/object/sign/' + (bucket || 'drops'), { json: { expiresIn: 7200, paths: paths } }).then(function (l) { var m = {}; (l || []).forEach(function (x) { if (x.signedURL) m[x.path] = C.url + '/storage/v1' + x.signedURL; }); return m; }).catch(function () { return {}; });
   }
   function fail(e) { A.toast(e.message); }
   function coins(n) { return Number(n).toLocaleString() + (n === 1 ? ' coin' : ' coins'); }
@@ -44,7 +44,29 @@
   var CATS = [['all', 'Everything'], ['general', 'General'], ['music', 'The music'], ['beats', 'Beats and production'], ['yours', 'Your own stuff']];
   function catName(c) { return (CATS.filter(function (x) { return x[0] === c; })[0] || ['', 'Drops'])[1]; }
   function ago(d) { var s = (Date.now() - new Date(d)) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' hr ago'; if (s < 604800) { var n = Math.floor(s / 86400); return n + (n === 1 ? ' day ago' : ' days ago'); } return new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); }
-  function who(o) { return o.by_owner ? '<span class="boss">' + esc(o.author) + '</span>' : '<b>' + esc(o.author) + '</b>'; }
+  function who(o) { return o.by_owner ? '<span class="boss">' + esc(o.author) + '</span>' : '<b>' + esc(o.author) + '</b>' + (o.flair ? '<span class="tag">' + esc(o.flair) + '</span>' : ''); }
+  // ---- forum pictures ----
+  var PIC = {};
+  function signPics(l) { var need = l.map(function (x) { return x.pic; }).filter(function (p) { return p && !PIC[p]; }); return need.length ? sign(need, 'forum').then(function (m) { Object.keys(m).forEach(function (k) { PIC[k] = m[k]; }); }) : Promise.resolve(); }
+  function picHTML(o) { return (o.pic && PIC[o.pic] ? '<img class="fpic" src="' + esc(PIC[o.pic]) + '" alt="Picture from ' + esc(o.author) + '" data-zoom>' : '') + (o.pic_wait ? '<p class="wait">' + svg('pic') + (o.mine ? 'Only you can see this picture until tempted2die checks it.' : me && me.owner ? 'Waiting for you to check it.' : 'A picture here is waiting to be checked.') + '</p>' : ''); }
+  function beatHTML(t) { var c = A.beat.find(t); return c ? '<div class="acts pad" style="margin:4px 0 8px"><button class="btn" data-beat="' + esc(c) + '">' + svg('play') + 'Play the beat</button></div>' : ''; }
+  function picField() { return me && (me.owner || me.day_old) ? '<label>Picture<small>' + (me.owner ? 'JPG, PNG or a photo from your phone' : 'Your first picture gets checked before other people see it. Location data is removed.') + '</small><input type="file" name="pic" accept="image/*"></label>' : '<p style="font-size:14px">You can add pictures once your account is a day old.</p>'; }
+  // Redraws the picture smaller. That also strips the location and camera details phones hide in photos.
+  function shrink(file) {
+    if (!file || !file.size) return Promise.resolve(null);
+    return new Promise(function (ok, no) {
+      var u = URL.createObjectURL(file), i = new Image(), bad = function () { URL.revokeObjectURL(u); no(new Error('This phone can\'t open that picture. Try a JPG or PNG, or a screenshot of it.')); };
+      i.onerror = bad; i.onload = function () {
+        var k = Math.min(1, 1600 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k));
+        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        c.toBlob(function (b) { if (b && b.size < 4e6) ok(b); else bad(); }, 'image/jpeg', .84);
+      }; i.src = u;
+    });
+  }
+  function sendPic(file, say) {
+    return shrink(file).then(function (b) { if (!b) return null; say('Uploading picture'); var r = new Uint8Array(12); crypto.getRandomValues(r); var uid = JSON.parse(atob(ses.a.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub, path = uid + '/' + [].map.call(r, function (n) { return ('0' + n.toString(16)).slice(-2); }).join('') + '.jpg'; return req('/storage/v1/object/forum/' + path, { body: b, headers: { 'Content-Type': 'image/jpeg' } }).then(function () { return path; }); });
+  }
+  function dropFile(p) { return p ? req('/storage/v1/object/forum', { method: 'DELETE', json: { prefixes: [].concat(p) } }).catch(function () { }) : Promise.resolve(); }
   function count(n, w) { return n + ' ' + (n === 1 ? w : w === 'reply' ? 'replies' : w + 's'); }
   function err(f, m) { var e = f.querySelector('.err'); e.textContent = m || ''; if (m) e.scrollIntoView({ block: 'center' }); }
   function here(tab, id) { var v = A.view(); return v.tab === tab && (v.id || null) === (id || null); }
@@ -84,7 +106,7 @@
     if (!me || !me.owner) return A.topBack() + '<p class="pad sub">Only tempted2die can post drops.</p>';
     return A.topBack('New drop') + '<form data-form="drop"><label>Title<input name="title" maxlength="100" required></label><label>What\'s it about<textarea name="body" maxlength="5000"></textarea></label>' +
       '<label>Song or audio<small>MP3, M4A or WAV, up to 50 MB</small><input type="file" name="audio" accept="audio/*"></label><label>Picture or video<small>Up to 50 MB</small><input type="file" name="image" accept="image/*,video/*"></label><label>Link<input name="link" type="url" placeholder="https://"></label>' +
-      '<div><label class="check"><input type="radio" name="who" value="members" checked>Members only</label><label class="check"><input type="radio" name="who" value="all">Everyone, no account needed</label><label class="check"><input type="radio" name="who" value="coins">Costs TemptedCoin</label><label class="price">Price in coins<small>Fans see the title and description first, then pay to open the rest. A full game pays 50 coins.</small><input name="price" type="number" inputmode="numeric" min="1" max="100000" step="1" value="300"></label></div><p class="err" role="alert"></p><button class="btn fill">Post drop</button></form>';
+      '<div><label class="check"><input type="radio" name="who" value="members" checked>Members only</label><label class="check"><input type="radio" name="who" value="all">Everyone, no account needed</label><label class="check"><input type="radio" name="who" value="coins">Costs TemptedCoin</label><label class="price">Price in coins<small>Fans see the title and description first, then pay to open the rest. Active fans can earn around 200 coins a day.</small><input name="price" type="number" inputmode="numeric" min="1" max="100000" step="1" value="300"></label></div><p class="err" role="alert"></p><button class="btn fill">Post drop</button></form>';
   }
   function upload(file) {
     if (!file || !file.size) return Promise.resolve(null);
@@ -102,29 +124,30 @@
     if (id) return thread('forum', id);
     var more = 0;
     return '<div class="top"><span class="mark">Forum</span><button data-newthread>Start a thread</button></div><div class="chips">' + CATS.map(function (c) { return '<button data-cat="' + c[0] + '" aria-pressed="' + (c[0] === cat) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
-      slot('forum', null, function () { return rpc('list_threads', { cat: cat }); }, function (l) { return l.length ? rows(l) : '<p class="pad sub">Nobody\'s posted here yet. Start the first thread.</p>'; });
+      slot('forum', null, function () { return rpc('list_threads', { cat: cat }).then(function (l) { return signPics(l).then(function () { return l; }); }); }, function (l) { return l.length ? rows(l) : '<p class="pad sub">Nobody\'s posted here yet. Start the first thread.</p>'; });
   };
   function rows(l) {
-    return l.map(function (t) { return '<button class="row" data-go="forum:' + t.id + '"><span class="t"><b>' + (t.pinned ? 'Pinned: ' : '') + esc(t.title) + '</b><i>' + esc(t.author) + ' in ' + catName(t.category) + ', ' + ago(t.last_at) + '</i></span><span class="d">' + count(t.replies, 'reply') + '</span></button>'; }).join('') +
+    return l.map(function (t) { return '<button class="row" data-go="forum:' + t.id + '">' + (t.pic && PIC[t.pic] ? '<img src="' + esc(PIC[t.pic]) + '" alt="">' : '') + '<span class="t"><b>' + (t.pinned ? 'Pinned: ' : '') + esc(t.title) + '</b><i>' + esc(t.author) + ' in ' + catName(t.category) + ', ' + ago(t.last_at) + '</i></span><span class="d">' + count(t.replies, 'reply') + '</span></button>'; }).join('') +
       (l.length === 30 ? '<div class="acts pad"><button class="btn" data-older>Show older</button></div>' : '');
   }
   function newThread() {
+    var dr = A.draft || {}; A.draft = null; if (dr.cat) cat = dr.cat;
     return A.topBack('New thread') + '<form data-form="thread"><fieldset style="border:0;padding:0"><legend style="font-weight:680;padding:0">Section</legend>' + CATS.slice(1).map(function (c) { return '<label class="check" style="margin-top:8px"><input type="radio" name="cat" value="' + c[0] + '"' + (c[0] === (cat === 'all' ? 'general' : cat) ? ' checked' : '') + '>' + c[1] + '</label>'; }).join('') + '</fieldset>' +
-      '<label>Title<input name="title" maxlength="100" required></label><label>Post<textarea name="body" maxlength="5000" required></textarea></label><p class="err" role="alert"></p><button class="btn fill">Post thread</button></form>';
+      '<label>Title<input name="title" maxlength="100" required value="' + esc(dr.title || '') + '"></label><label>Post<textarea name="body" maxlength="4900">' + esc(dr.body || '') + '</textarea></label>' + (dr.tail ? '<input type="hidden" name="tail" value="' + esc(dr.tail) + '"><p class="wait" style="margin:0">' + svg('wave') + 'Your beat is attached.</p>' : picField()) + '<p class="err" role="alert"></p><button class="btn fill">Post thread</button></form>';
   }
   function thread(tab, id) {
-    return A.topBack(tab === 'drops' ? 'Drops' : 'Forum') + slot(tab, id, function () { return rpc('get_thread', { tid: +id }).then(function (t) { return sign([t.image, t.audio]).then(function (u) { return [t, u]; }); }); }, function (d) {
+    return A.topBack(tab === 'drops' ? 'Drops' : 'Forum') + slot(tab, id, function () { return rpc('get_thread', { tid: +id }).then(function (t) { return Promise.all([sign([t.image, t.audio]), signPics([t].concat(t.list))]).then(function (u) { return [t, u[0]]; }); }); }, function (d) {
       var t = d[0]; items[t.id] = t;
-      var h = tab === 'drops' ? dropHTML(t, d[1], true) : '<h1 class="title">' + esc(t.title) + '</h1><div class="by pad">' + who(t) + '<span>' + ago(t.created_at) + '</span><span class="r"><button data-menu="thread:' + t.id + '" aria-label="More options">' + svg('dots') + '</button></span></div><p class="txt pad">' + esc(t.body) + '</p><div style="padding:6px 12px">' + likeBtn(t) + '</div>';
+      var h = tab === 'drops' ? dropHTML(t, d[1], true) : '<h1 class="title">' + esc(t.title) + '</h1><div class="by pad">' + who(t) + '<span>' + ago(t.created_at) + '</span><span class="r"><button data-menu="thread:' + t.id + '" aria-label="More options">' + svg('dots') + '</button></span></div>' + (A.beat.strip(t.body) ? '<p class="txt pad">' + esc(A.beat.strip(t.body)) + '</p>' : '') + '<div class="pad">' + picHTML(t) + '</div>' + beatHTML(t.body) + '<div style="padding:6px 12px">' + likeBtn(t) + '</div>';
       if (t.hidden) return h;
-      h += t.list.map(function (r) { items['r' + r.id] = r; return '<div class="reply"><div class="by">' + who(r) + '<span>' + ago(r.created_at) + '</span><span class="r"><button data-menu="reply:' + r.id + '" aria-label="More options">' + svg('dots') + '</button></span></div><p class="txt">' + esc(r.body) + '</p></div>'; }).join('');
+      h += t.list.map(function (r) { items['r' + r.id] = r; return '<div class="reply"><div class="by">' + who(r) + '<span>' + ago(r.created_at) + '</span><span class="r"><button data-menu="reply:' + r.id + '" aria-label="More options">' + svg('dots') + '</button></span></div>' + (r.body ? '<p class="txt">' + esc(A.beat.strip(r.body)) + '</p>' : '') + picHTML(r) + '</div>'; }).join('');
       if (t.locked && !(me && me.owner)) return h + '<p class="pad sub" style="padding-top:8px">This thread is locked.</p>';
-      return h + (me && !me.banned ? '<form data-form="reply" data-id="' + t.id + '" style="padding-top:20px"><label>Reply<textarea name="body" maxlength="3000" style="min-height:90px" required></textarea></label><p class="err" role="alert"></p><button class="btn fill">Post reply</button></form>' : me ? '' : '<div class="acts pad"><button class="btn fill" data-go="more:login">Log in to reply</button></div>');
+      return h + (me && !me.banned ? '<form data-form="reply" data-id="' + t.id + '" style="padding-top:20px"><label>Reply<textarea name="body" maxlength="3000" style="min-height:90px"></textarea></label>' + picField() + '<p class="err" role="alert"></p><button class="btn fill">Post reply</button></form>' : me ? '' : '<div class="acts pad"><button class="btn fill" data-go="more:login">Log in to reply</button></div>');
     });
   }
 
   // ---- account ----
-  A.accountRow = function () { return me ? A.row(me.username, me.owner ? 'Owner tools' + (me.reports ? ', ' + count(me.reports, 'open report') : '') : 'Your account', 'data-go="more:account"') + A.row('TemptedCoin', me.owner ? 'Gifts, DMs and prices' : coins(me.coins || 0), 'data-go="more:coins"', 'coin') + A.row(me.owner ? 'DMs from fans' : 'DMs with tempted2die', me.dms ? me.owner ? me.dms + ' waiting for you' : 'New message' : '', 'data-go="more:dms"', 'chat') : A.row('Log in or sign up', 'For drops, the forum and TemptedCoin', 'data-go="more:login"'); };
+  A.accountRow = function () { return me ? A.row(me.username, me.owner ? 'Owner tools' + (me.reports ? ', ' + count(me.reports, 'open report') : '') + (me.pics ? ', ' + count(me.pics, 'picture') + ' to check' : '') : 'Your account', 'data-go="more:account"') + A.row('TemptedCoin', me.owner ? 'Gifts, DMs and prices' : coins(me.coins || 0), 'data-go="more:coins"', 'coin') + A.row(me.owner ? 'DMs from fans' : 'DMs with tempted2die', me.dms ? me.owner ? me.dms + ' waiting for you' : 'New message' : '', 'data-go="more:dms"', 'chat') : A.row('Log in or sign up', 'For drops, the forum and TemptedCoin', 'data-go="more:login"'); };
   A.pages.login = function () {
     A.theme('#7a3bdc');
     return A.topBack() + '<h1 class="big mid pad" style="padding-bottom:22px">Log in</h1><form data-form="login"><label>Email<input name="email" type="email" autocomplete="email" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><p class="err" role="alert"></p><button class="btn fill">Log in</button></form>' +
@@ -142,7 +165,8 @@
     return A.topBack() + '<h1 class="big mid pad" style="padding-bottom:18px">The rules</h1>' + [
       ['Don\'t be cruel', 'Joke and argue all you want. No harassment, threats, slurs or hate.'],
       ['Keep private things private', 'Don\'t post anyone\'s address, number, workplace or private photos, including your own.'],
-      ['Nothing sexual, no gore', 'People as young as 13 are here. Anything sexual about a minor gets removed and reported to the authorities.'],
+      ['Only post pictures that are yours to post', 'Don\'t post photos of other people without asking them. Your first picture gets checked before anyone else sees it.'],
+      ['Nothing sexual, no gore', 'That goes for pictures too. People as young as 13 are here. Anything sexual about a minor gets removed and reported to the authorities.'],
       ['No selling, spam or scams', 'Sharing your own music is fine. Put it in “Your own stuff”.'],
       ['Don\'t leak drops', 'Members-only and unlocked stuff stays in here.'],
       ['Don\'t farm coins', 'Junk posts get deleted, and their coins go with them. Making extra accounts for coins can get all of them banned.'],
@@ -155,7 +179,7 @@
     A.theme('#7a3bdc'); if (!me) return A.pages.login();
     return A.topBack() + slot('more', 'account', function () { return rpc('me').then(function (m) { if (!m) throw new Error('Your account needs a username.'); setMe(m); return m; }); }, function (m) {
       return '<h1 class="big mid pad" style="padding-bottom:18px">' + esc(m.username) + '</h1>' + (m.banned ? '<p class="pad sub">This account can\'t post anymore.</p>' : '') +
-        (m.owner ? '<p class="pad" style="padding-bottom:18px">' + count(m.members, 'member') + '</p>' + A.row('Post a drop', 'A song, picture, link or message', 'data-go="drops:new"') + A.row('Reports', m.reports ? count(m.reports, 'open report') : 'None open', 'data-go="more:reports"') + A.row('Banned accounts', '', 'data-go="more:banned"') : '') +
+        (m.owner ? '<p class="pad" style="padding-bottom:18px">' + count(m.members, 'member') + '</p>' + A.row('Post a drop', 'A song, picture, link or message', 'data-go="drops:new"') + A.row('Reports', m.reports ? count(m.reports, 'open report') : 'None open', 'data-go="more:reports"') + A.row('Pictures to check', m.pics ? m.pics + ' waiting' : 'None waiting', 'data-go="more:pics"') + A.row('Poll', 'Ask your fans something', 'data-go="more:poll"') + A.row('Banned accounts', '', 'data-go="more:banned"') : '') +
         A.row('The rules', '', 'data-go="more:rules"') + m.blocked.map(function (n) { return A.row('Unblock ' + n, 'You don\'t see their posts', 'data-unblock="' + esc(n) + '"'); }).join('') + A.row('Log out', '', 'data-logout') +
         (m.owner ? '' : A.row('Delete my account', 'Removes your account, posts, DMs and coins', 'data-delme')) +
         (m.claim_open && !m.owner ? '<h2>Are you tempted2die?</h2><form data-form="claim"><label>Owner code<input name="code" autocomplete="off" autocapitalize="characters" required></label><p class="err" role="alert"></p><button class="btn fill">Make this the owner account</button></form>' : '');
@@ -163,8 +187,8 @@
   };
   A.pages.reports = function () {
     A.theme('#7a3bdc');
-    return A.topBack() + '<h1 class="big mid pad" style="padding-bottom:18px">Reports</h1>' + slot('more', 'reports', function () { return rpc('owner_reports'); }, function (l) {
-      return l.length ? l.map(function (r) { items['q' + r.id] = r; return '<div class="reply"><p style="padding-top:12px"><b>' + esc(r.reason) + '</b></p><p style="font-size:14px">' + esc(r.author || 'someone') + ', reported by ' + esc(r.reporter || 'a deleted account') + ' ' + ago(r.created_at) + '</p><p class="txt" style="margin:10px 0">' + esc(r.text) + '</p><div class="acts"><button class="btn" data-rep="delete:' + r.id + '">Delete it</button><button class="btn" data-rep="ban:' + r.id + '">Ban them</button><button class="btn" data-rep="ok:' + r.id + '">Leave it</button></div></div>'; }).join('') : '<p class="pad sub">Nothing to deal with.</p>';
+    return A.topBack() + '<h1 class="big mid pad" style="padding-bottom:18px">Reports</h1>' + slot('more', 'reports', function () { return rpc('owner_reports').then(function (l) { return signPics(l).then(function () { return l; }); }); }, function (l) {
+      return l.length ? l.map(function (r) { items['q' + r.id] = r; return '<div class="reply"><p style="padding-top:12px"><b>' + esc(r.reason) + '</b></p><p style="font-size:14px">' + esc(r.author || 'someone') + ', reported by ' + esc(r.reporter || 'a deleted account') + ' ' + ago(r.created_at) + '</p><p class="txt" style="margin:10px 0">' + esc(r.text) + '</p>' + (r.pic && PIC[r.pic] ? '<img class="fpic" src="' + esc(PIC[r.pic]) + '" alt="Reported picture">' : '') + '<div class="acts"><button class="btn" data-rep="delete:' + r.id + '">Delete it</button><button class="btn" data-rep="ban:' + r.id + '">Ban them</button><button class="btn" data-rep="ok:' + r.id + '">Leave it</button></div></div>'; }).join('') : '<p class="pad sub">Nothing to deal with.</p>';
     });
   };
   A.pages.banned = function () {
@@ -172,21 +196,22 @@
     return A.topBack() + '<h1 class="big mid pad" style="padding-bottom:18px">Banned accounts</h1>' + slot('more', 'banned', function () { return rpc('owner_banned'); }, function (l) { return l.length ? l.map(function (n) { return A.row(n, 'Tap to let them back in', 'data-unban="' + esc(n) + '"'); }).join('') : '<p class="pad sub">Nobody\'s banned.</p>'; });
   };
   // ---- TemptedCoin ----
-  var WHY = { post: 'Forum post', removed: 'Post removed', game: 'Guess the song', unlock: 'Unlocked', refund: 'Drop taken down', dm: 'DM with tempted2die', 'dm refund': 'DM refunded', gift: 'Gift from tempted2die', bought: 'Bought', 'payment returned': 'Payment refunded' };
+  var WHY = { post: 'Forum post', removed: 'Post removed', game: 'Game', unlock: 'Unlocked', refund: 'Drop taken down', dm: 'DM with tempted2die', 'dm refund': 'DM refunded', gift: 'Gift from tempted2die', 'check-in': 'Daily check-in', mission: 'Mission', badge: 'Badge', tag: 'Name tag', poll: 'Voted in a poll', bought: 'Bought', 'payment returned': 'Payment refunded' };
   function shop() { return http('/functions/v1/coins', { method: 'GET' }).catch(function () { return { ready: false, packs: [] }; }); }
   function heading(t) { return '<h1 class="big mid pad" style="padding-bottom:18px">' + t + '</h1>'; }
-  function log(l) { return l.length ? l.map(function (x) { return '<div class="row off"><span class="t"><b>' + esc(WHY[x.why] || x.why) + (x.note ? ': ' + esc(x.note) : '') + '</b><i>' + ago(x.at) + '</i></span><span class="d">' + (x.amount > 0 ? '+' : '\u2212') + Math.abs(x.amount).toLocaleString() + '</span></div>'; }).join('') : '<p class="pad sub" style="margin-top:0">Nothing yet.</p>'; }
+  function noteOf(x) { return !x.note ? '' : x.why === 'game' ? (A.GAMES[x.note] || [''])[0] : MIS[x.note] ? MIS[x.note] : BAD[x.note] ? BAD[x.note][0] : x.note; }
+  function log(l) { return l.length ? l.map(function (x) { return '<div class="row off"><span class="t"><b>' + (x.why === 'game' && noteOf(x) ? esc(noteOf(x)) : esc(WHY[x.why] || x.why) + (noteOf(x) ? ': ' + esc(noteOf(x)) : '')) + '</b><i>' + ago(x.at) + '</i></span><span class="d">' + (x.amount > 0 ? '+' : '\u2212') + Math.abs(x.amount).toLocaleString() + '</span></div>'; }).join('') : '<p class="pad sub" style="margin-top:0">Nothing yet.</p>'; }
   A.pages.coins = function () {
     A.theme('#f5b81c');
-    if (!me) return A.topBack() + heading('TemptedCoin') + '<p class="pad" style="max-width:44ch">Earn it in the forum and the song game. Spend it on unreleased songs, unreleased videos and pictures, and DMs with me.</p><div class="acts pad"><button class="btn fill" data-go="more:login">Log in or sign up</button></div>';
+    if (!me) return A.topBack() + heading('TemptedCoin') + '<p class="pad" style="max-width:44ch">Earn it by playing games, checking in and posting in the forum. Spend it on unreleased songs, unreleased videos and pictures, and DMs with me.</p><div class="acts pad"><button class="btn fill" data-go="more:login">Log in or sign up</button></div>';
     return A.topBack() + slot('more', 'coins', function () { return Promise.all([rpc('my_coins'), shop()]); }, function (d) {
       var c = d[0], s = d[1]; me.coins = c.coins; setMe(me);
       if (me.owner) return heading('TemptedCoin') + '<h2 style="padding-top:10px">Give coins</h2><form data-form="gift"><label>Fan\'s username<input name="name" autocapitalize="none" autocomplete="off" maxlength="20" required></label><label>How many<input name="amount" type="number" inputmode="numeric" min="1" max="100000" step="1" required></label><p class="err" role="alert"></p><button class="btn fill">Give coins</button></form>' +
         '<h2>DMs</h2><form data-form="dmset"><label class="check"><input type="checkbox" name="open"' + (c.dm_open ? ' checked' : '') + '>Fans can buy DMs</label><label>Price in coins<input name="price" type="number" inputmode="numeric" min="1" max="100000" step="1" value="' + c.dm_price + '" required></label><p class="err" role="alert"></p><button class="btn fill">Save</button></form>' +
-        '<h2>Sell something</h2>' + A.row('Post a drop that costs coins', 'Pick “Costs TemptedCoin” when you make it', 'data-go="drops:new"') + '<h2>Buying with money</h2><p class="pad">' + (s.ready ? 'Open. ' : 'Not open yet. It needs a Stripe account. ') + 'Packs: ' + s.packs.map(function (p) { return coins(p.coins) + ' for $' + (p.cents / 100).toFixed(2); }).join(', ') + '.</p>';
+        '<h2>Games</h2><form data-form="cap"><label>Most coins a fan can earn from games a day<input name="cap" type="number" inputmode="numeric" min="0" max="10000" step="1" value="' + c.game_cap + '" required></label><p class="err" role="alert"></p><button class="btn fill">Save</button></form><h2>Sell something</h2>' + A.row('Post a drop that costs coins', 'Pick “Costs TemptedCoin” when you make it', 'data-go="drops:new"') + '<h2>Buying with money</h2><p class="pad">' + (s.ready ? 'Open. ' : 'Not open yet. It needs a Stripe account. ') + 'Packs: ' + s.packs.map(function (p) { return coins(p.coins) + ' for $' + (p.cents / 100).toFixed(2); }).join(', ') + '.</p>';
       return '<h1 class="big pad">' + c.coins.toLocaleString() + '</h1><p class="pad sub" style="margin-top:4px">TemptedCoin</p>' +
-        '<h2>Spend</h2>' + A.row('Unreleased songs and media', 'In Drops, marked with a price', 'data-go="drops:"', 'drop') + A.row('DM tempted2die', c.dm_open ? coins(c.dm_price) + ', 18 and up' : 'Closed right now', 'data-go="more:dms"', 'chat') +
-        '<h2>Earn</h2>' + A.row('Guess the song', c.games_left ? '5 coins a right answer, ' + count(c.games_left, 'paid game') + ' left today' : 'You\'ve played your 3 paid games today', 'data-go="more:quiz"') + A.row('Post in the forum', c.post_left ? '10 for a thread, 3 for a reply, up to ' + c.post_left + ' more today' : 'You\'ve hit today\'s 50', 'data-go="forum:"') + '<p class="note" style="padding-top:10px">Posts need at least 20 characters to earn. Daily limits reset at midnight UTC.</p>' +
+        '<h2>Spend</h2>' + A.row('Unreleased songs and media', 'In Drops, marked with a price', 'data-go="drops:"', 'drop') + A.row('Name tags', 'A title next to your name in the forum', 'data-go="play:tags"', 'chat') + A.row('DM tempted2die', c.dm_open ? coins(c.dm_price) + ', 18 and up' : 'Closed right now', 'data-go="more:dms"', 'chat') +
+        '<h2>Earn</h2>' + A.row('Play', c.game_left ? 'Games pay up to ' + coins(c.game_left) + ' more today. Check-ins, missions and badges pay on top' : 'You\'ve hit today\'s limit for games. Missions and badges still pay', 'data-go="play:"', 'play2') + A.row('Post in the forum', c.post_left ? '10 for a thread, 3 for a reply, up to ' + c.post_left + ' more today' : 'You\'ve hit today\'s 50', 'data-go="forum:"') + '<p class="note" style="padding-top:10px">Posts need at least 20 characters to earn. Daily limits reset at midnight UTC.</p>' +
         '<h2>Buy</h2>' + (s.ready ? s.packs.map(function (p) { return '<button class="row" data-buy="' + esc(p.id) + '"><span class="t"><b>' + coins(p.coins) + '</b></span><span class="d" style="font-weight:700;opacity:1">$' + (p.cents / 100).toFixed(2) + '</span></button>'; }).join('') + '<p class="note" style="padding-top:10px">You pay on Stripe\'s page. Coins only work in this app and can\'t be cashed out. Under 18? Ask a parent first. Problem with a purchase? Email ' + esc(A.D.email) + '.</p>' : '<p class="pad">Buying coins isn\'t open yet. You can earn them for now.</p>') +
         '<h2>History</h2>' + log(c.log);
     });
@@ -199,13 +224,71 @@
   };
 
   // ---- game pays ----
-  A.quizBegin = function (q) { q.ticket = me ? rpc('quiz_begin').catch(function () { return null; }) : Promise.resolve(null); };
-  A.quizNote = function (q) { return q ? q.note || '' : me ? '5 coins a right answer. Your first 3 games each day pay.' : 'Log in and right answers earn TemptedCoin.'; };
-  A.quizDone = function (q) {
-    q.ticket.then(function (id) { return id && q.score ? rpc('quiz_finish', { game: id, score: q.score }) : null; }).then(function (n) {
-      if (n == null) return; q.note = n ? '+' + coins(n) : 'No coins this time. Your first 3 games each day pay.'; if (n) { me.coins = (me.coins || 0) + n; setMe(me); }
-      if ($('#earned')) $('#earned').textContent = q.note;
-    }).catch(function () { });
+  A.quizBegin = function (q) { q.ticket = me ? rpc('game_begin', { name: 'quiz' }).catch(function () { return null; }) : Promise.resolve(null); };
+  A.quizNote = function (q) { return q ? q.note || '' : A.game.hint(); };
+  function paid(r) {
+    if (!r) return ''; if (r.pay) { me.coins = (me.coins || 0) + r.pay; setMe(me); }
+    return r.pay ? '+' + coins(r.pay) + (r.full ? '. That\'s today\'s limit for games.' : '') : r.full ? 'You\'ve hit today\'s limit for games. Your score still counts.' : !r.counted ? 'That one didn\'t count.' : me.owner ? '' : 'No coins this time.';
+  }
+  A.game = {
+    begin: function (k) { return me ? rpc('game_begin', { name: k }).catch(function () { return null; }) : null; },
+    finish: function (t, score) { return t.then(function (id) { return id ? rpc('game_finish', { play: id, points: score }) : null; }).then(paid).catch(function () { return 'Couldn\'t save that score.'; }); },
+    hint: function () { return !me ? 'Log in and games earn TemptedCoin.' : me.owner ? '' : 'Pays TemptedCoin.'; }
+  };
+  A.quizDone = function (q) { A.game.finish(q.ticket, q.score).then(function (n) { q.note = n; if ($('#earned')) $('#earned').textContent = n; }); };
+
+  // ---- Play tab ----
+  var MIS = { games3: 'Finish 3 different games', games5: 'Finish 5 different games', reply2: 'Reply in 2 threads that aren\'t yours', like3: 'Like 3 posts', thread1: 'Start a forum thread', quiz7: 'Get 7 or more in Guess the song', rat300: 'Score 300 in Rat run', hits70: 'Hit 70% in Hit the note', cover25: 'Score 25 in Cover up', scramble6: 'Unscramble 6 titles in one game', match20: 'Score 20 in Match the covers', first10: 'Get a streak of 10 in Which came first?' };
+  var BAD = { post1: ['First words', 'Post in the forum'], unlock1: ['Vault key', 'Unlock a drop'], allgames: ['Regular', 'Finish all 8 games'], quiz10: ['Perfect ear', 'Get 10 of 10 in Guess the song'], hits95: ['Drummer', 'Hit 95% in Hit the note'], rat1000: ['Rat king', 'Score 1,000 in Rat run'], streak7: ['Week one', 'Check in 7 days in a row'], streak30: ['Never left', 'Check in 30 days in a row'], posts25: ['Loud', 'Post 25 times'], liked10: ['Liked', 'Get 10 likes on your threads'], pic1: ['Shutterbug', 'Get a picture approved'], poll1: ['Had a say', 'Vote in a poll'] };
+  function task(title, sub, m, key) { return '<div class="row off"><span class="t"><b>' + esc(title) + '</b><i>' + esc(sub) + '</i></span>' + (m.got ? '<span class="d">Done</span>' : m.have >= m.need ? '<button class="btn fill sm" data-claim="' + key + '">Get ' + m.pay + '</button>' : '<span class="d">' + (m.need > 1 ? m.have + ' of ' + m.need + ', ' : '') + '+' + m.pay + '</span>') + '</div>'; }
+  function pollHTML(p) {
+    if (!p) return ''; var total = (p.counts || []).reduce(function (a, b) { return a + b; }, 0);
+    return '<h2>Poll</h2><div class="pad"><p style="font-size:20px;font-weight:700;margin-bottom:12px">' + esc(p.question) + '</p>' + p.options.map(function (o, i) { var n = p.counts ? p.counts[i] : 0, w = total ? Math.round(n / total * 100) : 0; return p.counts ? '<div class="bar' + (p.mine === i ? ' mine' : '') + '"><span style="width:' + w + '%"></span><b>' + esc(o) + '</b><i>' + w + '%</i></div>' : '<button class="btn" style="width:100%;margin-bottom:8px;white-space:normal" data-vote="' + p.id + ':' + i + '">' + esc(o) + '</button>'; }).join('') + '<p style="font-size:14px;margin-top:6px">' + (p.counts ? count(total, 'vote') : 'Voting earns 5 coins.') + '</p></div>';
+  }
+  function tiles(best) { return '<div class="games">' + Object.keys(A.GAMES).map(function (k) { var g = A.GAMES[k], b = best && best[k]; return '<button data-go="play:' + k + '" style="background:' + g[2] + ';color:' + (1.05 / (A.lum(g[2]) + .05) > (A.lum(g[2]) + .05) / .05 ? '#fff' : '#000') + '"><b>' + esc(g[0]) + '</b><i>' + esc(g[1]) + '</i>' + (b ? '<u>Best: ' + b.toLocaleString() + (k === 'hits' ? '%' : '') + '</u>' : '') + '</button>'; }).join('') + '</div>'; }
+  A.V.play = function (id) {
+    if (A.quitGame) A.quitGame(id); if (id === 'quiz') return A.pages.quiz(); if (A.games[id]) return A.games[id](); if (id === 'board') return board(); if (id === 'tags') return tags(); if (id === 'badges') return badges();
+    A.theme('#f52fd2'); var s = A.songOfDay(); if (!A.isLive()) A.goLive().then(function () { if (A.isLive() && here('play', null) && !s) A.render(true); });
+    return '<div class="top"><span class="mark">Play</span>' + (me && !me.owner ? '<button data-go="more:coins">' + svg('coin') + (me.coins || 0).toLocaleString() + '</button>' : '') + '</div>' + slot('play', null, function () { return rpc('hub'); }, function (h) {
+      if (me && h.coins != null) { me.coins = h.coins; setMe(me); }
+      return (!me ? '<div class="pad"><p class="sub" style="margin:0 0 14px">Play anything. Log in and it earns TemptedCoin.</p></div><div class="acts pad" style="margin-top:0"><button class="btn fill" data-go="more:login">Log in or sign up</button></div>' : me.owner ? '' :
+        '<div class="streak pad"><div class="days">' + [1, 2, 3, 4, 5, 6, 7].map(function (d) { var n = h.streak ? (h.streak - 1) % 7 + 1 : 0; return '<span class="' + (d <= n && !(n === 7 && !h.checked) ? 'on' : '') + '">' + [5, 10, 10, 15, 15, 20, 50][d - 1] + '</span>'; }).join('') + '</div>' + (h.checked ? '<p>Checked in. ' + (h.streak > 1 ? h.streak + ' days in a row. ' : '') + 'Tomorrow pays ' + h.next_pay + '.</p>' : '<button class="btn fill" data-checkin>Check in for ' + coins(h.next_pay) + '</button>') + '</div>') +
+        '<h2>Games</h2>' + (h.cap != null && me && !me.owner ? '<p class="note" style="padding-bottom:14px">' + (h.game_left ? 'Games pay up to ' + coins(h.game_left) + ' more today.' : 'You\'ve hit today\'s limit for games. Scores still count.') + '</p>' : '') + tiles(h.best) +
+        '<div style="height:18px"></div>' + A.row('This week\'s scores', 'Resets every Monday', 'data-go="play:board"', 'fire') + A.row('Beat maker', 'Make a beat and post it to the forum', 'data-go="play:maker"', 'wave') +
+        (h.missions && !me.owner ? '<h2>Today\'s missions</h2>' + h.missions.map(function (m) { return task(MIS[m.key] || m.key, m.got ? 'Back tomorrow with a new one' : 'Resets at midnight UTC', m, m.key); }).join('') : '') +
+        (s ? '<h2>Song of the day</h2><button class="row" data-play="' + s.r.id + ':' + s.r.tracks.map(function (t) { return A.noFeat(t.title); }).indexOf(s.t) + '"><img src="' + esc(s.r.art) + '" alt=""><span class="t"><b>' + esc(s.t) + '</b><i>' + esc(A.noFeat(s.r.title)) + '</i></span>' + svg('play') + '</button>' + A.row('Talk about it', 'Starts a forum thread', 'data-sotd') : '') +
+        pollHTML(h.poll) + (h.badges && !me.owner ? '<h2>Yours</h2>' + A.row('Badges', h.badges.filter(function (b) { return b.got; }).length + ' of ' + h.badges.length + (h.badges.some(function (b) { return !b.got && b.have >= b.need; }) ? ', one is ready to collect' : ''), 'data-go="play:badges"') + A.row('Name tags', h.flair ? 'Wearing “' + h.flair + '”' : 'A title next to your name in the forum', 'data-go="play:tags"') : '');
+    });
+  };
+  var bk = 'hits';
+  function board() {
+    A.theme('#f5b81c');
+    return A.topBack() + heading('This week\'s scores') + '<div class="chips">' + Object.keys(A.GAMES).map(function (k) { return '<button data-board="' + k + '" aria-pressed="' + (k === bk) + '">' + esc(A.GAMES[k][0]) + '</button>'; }).join('') + '</div>' + slot('play', 'board', function () { return rpc('board', { name: bk }); }, function (l) {
+      return l.length ? l.map(function (x, i) { return '<div class="row off' + (x.me ? ' on' : '') + '"><span class="n">' + (i + 1) + '</span><span class="t"><b>' + esc(x.name) + '</b>' + (x.flair ? '<i>' + esc(x.flair) + '</i>' : '') + '</span><span class="d">' + x.score.toLocaleString() + (bk === 'hits' ? '%' : '') + '</span></div>'; }).join('') : '<p class="pad sub">Nobody\'s played this one this week. First place is open.</p><div class="acts pad"><button class="btn fill" data-go="play:' + bk + '">Play ' + esc(A.GAMES[bk][0]) + '</button></div>';
+    });
+  }
+  function badges() { A.theme('#f52fd2'); if (!me) return A.pages.login(); return A.topBack('Play') + heading('Badges') + slot('play', 'badges', function () { return rpc('hub'); }, function (h) { return h.badges.map(function (b) { var n = BAD[b.key] || [b.key, '']; return task(n[0], n[1], b, b.key); }).join(''); }); }
+  function tags() {
+    A.theme('#f52fd2'); if (!me) return A.pages.login();
+    return A.topBack() + heading('Name tags') + '<p class="pad" style="padding-bottom:14px">Shows next to your name in the forum and on the score boards. Buy one once and it\'s yours.</p>' + slot('play', 'tags', function () { return rpc('hub'); }, function (h) {
+      return h.tags.map(function (t) { var on = h.flair === t.name; return '<div class="row off"><span class="t"><b><span class="tag" style="margin:0">' + esc(t.name) + '</span></b></span><button class="btn sm' + (on ? ' fill' : '') + '" data-tagset="' + esc(on ? '' : t.name) + '" data-cost="' + (t.own ? 0 : t.price) + '">' + (on ? 'Take off' : t.own ? 'Wear it' : coins(t.price)) + '</button></div>'; }).join('');
+    });
+  }
+  A.newThread = function () { if (!needLogin()) { if (A.view().tab === 'forum') A.render(); else A.go('forum', 'new'); } };
+  A.beatDone = function () { [].forEach.call(document.querySelectorAll('[data-beat]'), function (b) { b.innerHTML = svg('play') + 'Play the beat'; }); };
+
+  // ---- owner: pictures and polls ----
+  A.pages.pics = function () {
+    A.theme('#7a3bdc');
+    return A.topBack() + heading('Pictures to check') + '<p class="pad" style="padding-bottom:14px;max-width:56ch">Show it, and everything that fan posts after shows right away. Two reports on a picture send it back here.</p>' + slot('more', 'pics', function () { return rpc('owner_pics').then(function (l) { return signPics(l).then(function () { return l; }); }); }, function (l) {
+      return l.length ? l.map(function (p) { items['p' + p.kind + p.id] = p; return '<div class="reply"><div class="by"><b>' + esc(p.author) + '</b><span>' + ago(p.created_at) + '</span></div>' + (p.text ? '<p class="txt">' + esc(p.text) + '</p>' : '') + (PIC[p.pic] ? '<img class="fpic" src="' + esc(PIC[p.pic]) + '" alt="Picture from ' + esc(p.author) + '">' : '<p>The picture didn\'t load.</p>') + '<div class="acts"><button class="btn fill" data-pic="1:' + p.kind + p.id + '">Show it</button><button class="btn" data-pic="0:' + p.kind + p.id + '">Remove it</button><button class="btn" data-banfan="' + esc(p.author) + '">Ban ' + esc(p.author) + '</button></div></div>'; }).join('') : '<p class="pad sub">Nothing to check.</p>';
+    });
+  };
+  A.pages.poll = function () {
+    A.theme('#7a3bdc');
+    return A.topBack() + heading('Poll') + slot('more', 'poll', function () { return rpc('hub'); }, function (h) {
+      return (h.poll ? pollHTML(h.poll).replace('<h2>Poll</h2>', '<h2 style="padding-top:0">Up now</h2>') + '<div class="acts pad"><button class="btn" data-pollend>End it</button></div>' : '') + '<h2>' + (h.poll ? 'Replace it' : 'New poll') + '</h2><form data-form="poll"><label>Question<input name="question" maxlength="140" required></label>' + [1, 2, 3, 4].map(function (n) { return '<label>Answer ' + n + (n > 2 ? '<small>Optional</small>' : '') + '<input name="o' + n + '" maxlength="60"' + (n < 3 ? ' required' : '') + '></label>'; }).join('') + '<label>Days it stays up<input name="days" type="number" inputmode="numeric" min="1" max="60" value="7" required></label><p class="err" role="alert"></p><button class="btn fill">Post poll</button></form>';
+    });
   };
 
   // ---- DMs ----
@@ -248,12 +331,14 @@
     },
     name: function (f) { if (!f.agree) throw new Error('Tick the box to agree to the rules first.'); return rpc('create_profile', { name: f.name.trim(), agreed: true }).then(function (m) { setMe(m); A.go('drops', null, true); }); },
     claim: function (f) { return rpc('claim_owner', { code: f.code }).then(function (m) { setMe(m); A.toast('This is the owner account now.'); A.render(); }); },
-    thread: function (f) { return rpc('new_thread', { cat: f.cat, title: f.title, body: f.body }).then(function (id) { A.swap('forum', String(id)); earned(); }); },
+    thread: function (f, el, say) { if (f.tail && !f.body.trim()) f.body = 'Made this in the beat maker.'; return sendPic(f.pic, say).then(function (p) { say('Posting'); return rpc('post_thread', { cat: f.cat, title: f.title, body: f.body + (f.tail ? '\n' + f.tail : ''), pic: p }).catch(function (e) { dropFile(p); throw e; }); }).then(function (id) { A.swap('forum', String(id)); earned(); }); },
+    cap: function (f) { return rpc('owner_game_cap', { cap: Math.round(+f.cap) }).then(function () { A.toast('Saved.'); }); },
+    poll: function (f) { return rpc('owner_poll', { question: f.question, options: [f.o1, f.o2, f.o3 || '', f.o4 || ''], days: Math.round(+f.days) }).then(function () { A.toast('Your poll is up.'); A.render(); }); },
     gift: function (f, el) { return rpc('owner_gift', { name: f.name, amount: Math.round(+f.amount) }).then(function () { el.reset(); A.toast('Sent ' + coins(+f.amount) + ' to ' + f.name.trim() + '.'); }); },
     dmset: function (f) { return rpc('owner_dm_settings', { open_: !!f.open, price: Math.round(+f.price) }).then(function () { A.toast('Saved.'); }); },
     dmstart: function (f, el) { if (!f.adult) throw new Error('DMs are only for people 18 and older.'); return rpc('dm_start', { body: f.body, adult: true, expected: +el.dataset.price }).then(function (id) { earned(); A.swap('more', 'dm' + id); }); },
     dmsend: function (f, el) { return rpc('dm_send', { did: +el.dataset.id, body: f.body }).then(function () { A.render(true); if (me.owner) earned(); }); },
-    reply: function (f, el) { return rpc('new_reply', { tid: +el.dataset.id, body: f.body }).then(function () { A.render(true); earned(); }); },
+    reply: function (f, el, say) { return sendPic(f.pic, say).then(function (p) { say('Posting'); return rpc('post_reply', { tid: +el.dataset.id, body: f.body, pic: p }).catch(function (e) { dropFile(p); throw e; }); }).then(function () { A.render(true); earned(); }); },
     drop: function (f, el, say) {
       var link = f.link.trim(); if (link && !/^https:\/\//.test(link)) throw new Error('Links need to start with https://');
       var cost = f.who === 'coins' ? Math.round(+f.price) : 0; if (f.who === 'coins' && !(cost > 0)) throw new Error('Set a price of at least 1 coin.');
@@ -287,7 +372,8 @@
   }
   function done(msg, leave) { return function () { A.toast(msg); if (leave && A.view().id) A.back(); else A.render(true); }; }
   function erase(kind, id) {
-    var o = items[id]; return rpc('remove_post', { kind: kind, pid: +id }).then(function () {
+    var o = items[kind === 'reply' ? 'r' + id : id]; return rpc('remove_post', { kind: kind, pid: +id }).then(function () {
+      if (o && o.pic) dropFile(o.pic);
       var f = kind === 'thread' && o && me.owner ? [o.image, o.audio].filter(Boolean) : []; if (f.length) req('/storage/v1/object/drops', { method: 'DELETE', json: { prefixes: f } }).catch(function () { });
     });
   }
@@ -302,8 +388,9 @@
     else if (p[0] === 'askban') show('Ban ' + k + '? They can still read, but can\'t post or open members-only drops.', [['Ban ' + k, 'own:ban:' + k]]);
     else if (p[0] === 'own') rpc('owner_action', { act: p[1], target: p[2] }).then(done('Done.')).catch(fail);
     else if (p[0] === 'unlock') rpc('unlock_drop', { tid: +k }).then(function () { A.toast('Unlocked.'); A.render(true); earned(); }).catch(fail);
+    else if (p[0] === 'tag') rpc('set_tag', { tag: k }).then(function () { A.toast('Wearing it.'); A.render(true); }).catch(fail);
     else if (p[0] === 'enddm') rpc('dm_end', { did: +k }).then(function () { A.render(true); earned(); }).catch(fail);
-    else if (p[0] === 'delme') rpc('delete_me').then(function () { keep(null); A.toast('Your account is gone.'); A.go('more', null, true); }).catch(fail);
+    else if (p[0] === 'delme') rpc('my_pics').then(function (l) { return l && l.length ? dropFile(l) : null; }).then(function () { return rpc('delete_me'); }).then(function () { keep(null); A.toast('Your account is gone.'); A.go('more', null, true); }).catch(fail);
   }
   A.click = function (b, a) {
     var k;
@@ -314,13 +401,22 @@
       if (have < dr.price) show('You have ' + coins(have) + '. “' + dr.title + '” costs ' + dr.price.toLocaleString() + '.', [['Get coins', 'getcoins']]);
       else show('Unlock “' + dr.title + '”? You\'ll have ' + coins(have - dr.price) + ' left.', [['Unlock for ' + coins(dr.price), 'unlock:' + dr.id]]);
     }
+    else if ('checkin' in a) { b.disabled = true; rpc('check_in').then(function (r) { A.toast('Day ' + r.streak + '. +' + coins(r.pay) + '.'); A.render(true); }).catch(function (e) { b.disabled = false; fail(e); }); }
+    else if (a.claim) { b.disabled = true; rpc('claim', { what: a.claim }).then(function (n) { A.toast('+' + coins(n) + '.'); A.render(true); }).catch(function (e) { b.disabled = false; fail(e); }); }
+    else if (a.vote) { if (!needLogin()) { k = a.vote.split(':'); rpc('vote', { pid: +k[0], pick: +k[1] }).then(function () { A.toast(me.owner ? 'Voted.' : 'Voted. +5 coins.'); A.render(true); }).catch(fail); } }
+    else if (a.board) { bk = a.board; A.render(true); }
+    else if ('tagset' in a) { var go = function () { rpc('set_tag', { tag: a.tagset }).then(function () { A.toast(a.tagset ? 'Wearing it.' : 'Took it off.'); A.render(true); }).catch(fail); }; if (+a.cost > 0) show('Buy “' + a.tagset + '” for ' + coins(+a.cost) + '?', [['Buy it', 'tag:' + a.tagset]]); else go(); }
+    else if ('sotd' in a) { var sd = A.songOfDay(); A.draft = { cat: 'music', title: 'Song of the day: ' + sd.t, body: '' }; A.newThread(); }
+    else if (a.beat) { b.innerHTML = A.beat.play(a.beat) ? svg('pause') + 'Stop' : svg('play') + 'Play the beat'; }
+    else if (a.pic) { k = a.pic.split(':'); var pc = items['p' + k[1]]; rpc('owner_pic', { kind: pc.kind, pid: pc.id, ok: k[0] === '1' }).then(function () { return k[0] === '1' ? null : dropFile(pc.pic); }).then(done(k[0] === '1' ? 'Showing.' : 'Removed.')).catch(fail); }
+    else if ('pollend' in a) rpc('owner_poll_end').then(done('Poll ended.')).catch(fail);
     else if (a.buy) { b.disabled = true; req('/functions/v1/coins', { json: { pack: a.buy } }).then(function (r) { if (!/^https:\/\/checkout\.stripe\.com\//.test(r.url)) throw new Error('The payment page didn\'t open. Try again.'); if (A.inApp) A.open(r.url); else location.href = r.url; }).catch(fail).then(function () { b.disabled = false; }); }
     else if (a.enddm) { k = a.enddm.split(':'); show(k[1] === '1' ? 'End this chat? Nobody can send more messages.' : 'End this chat? There\'s no answer yet, so the coins go back.', [['End chat', 'enddm:' + k[0]]]); }
     else if (a.banfan) act('askban:' + a.banfan);
     else if ('retry' in a) A.render(true);
     else if (a.cat) { cat = a.cat; A.render(); }
     else if ('newthread' in a) { if (!needLogin()) A.go('forum', 'new'); }
-    else if ('older' in a) { var n = document.querySelectorAll('#slot .row').length; b.disabled = true; rpc('list_threads', { cat: cat, skip: n }).then(function (l) { b.parentNode.outerHTML = rows(l); }).catch(function (e) { b.disabled = false; fail(e); }); }
+    else if ('older' in a) { var n = document.querySelectorAll('#slot .row').length; b.disabled = true; rpc('list_threads', { cat: cat, skip: n }).then(function (l) { return signPics(l).then(function () { return l; }); }).then(function (l) { b.parentNode.outerHTML = rows(l); }).catch(function (e) { b.disabled = false; fail(e); }); }
     else if (a.swap) A.swap('more', a.swap);
     else if (a.like) { if (!needLogin()) rpc('toggle_like', { tid: +a.like }).then(function (on) { var t = items[a.like]; t.likes += on ? 1 : -1; t.liked = on; b.outerHTML = likeBtn(t); }).catch(fail); }
     else if (a.dropplay) { var t = items[a.dropplay]; if (t.url[t.audio]) A.playDrop(t.id, t.title, t.url[t.audio]); else A.toast('That song didn\'t load. Open Drops again.'); }
@@ -330,13 +426,14 @@
     else if ('delme' in a) show('Delete your account, posts, DMs and coins for good? Coins can\'t be brought back.', [['Delete everything', 'delme']]);
     else if (a.rep) {
       k = a.rep.split(':'); var r = items['q' + k[1]];
-      (k[0] === 'delete' ? erase(r.kind, r.pid) : (k[0] === 'ban' ? rpc('owner_action', { act: 'ban', target: r.author }) : Promise.resolve()).then(function () { return rpc('owner_action', { act: 'resolve', target: String(r.id) }); })).then(done('Done.')).catch(fail);
+      (k[0] === 'delete' ? erase(r.kind, r.pid).then(function () { return dropFile(r.pic); }) : (k[0] === 'ban' ? rpc('owner_action', { act: 'ban', target: r.author }) : Promise.resolve()).then(function () { return rpc('owner_action', { act: 'resolve', target: String(r.id) }); })).then(done('Done.')).catch(fail);
     }
-    else return A.fanClick(b, a);
+    else return A.fanClick(b, a) || A.gameClick(b, a);
     return true;
   };
 
-  A.tabs([['music', 'Music', 'disc'], ['drops', 'Drops', 'drop'], ['forum', 'Forum', 'chat'], ['sound', 'SoundCloud', 'wave'], ['more', 'More', 'more']]);
+  A.tabs([['music', 'Music', 'disc'], ['sound', 'SoundCloud', 'wave', 1], ['drops', 'Drops', 'drop'], ['play', 'Play', 'play2'], ['forum', 'Forum', 'chat'], ['more', 'More', 'more']]);
+  document.addEventListener('click', function (e) { if (e.target.dataset && 'zoom' in e.target.dataset) e.target.classList.toggle('full'); });
   A.start();
   if (ses) rpc('me').then(function (m) { if (m) setMe(m); }).catch(function () { });
 })();
