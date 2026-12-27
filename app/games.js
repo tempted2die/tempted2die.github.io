@@ -236,7 +236,7 @@
   };
 
   // ================= Beat maker =================
-  var DR = ['Kick', '808', 'Snare', 'Hat', 'Crash'], PRE = { 'Trap metal': '160-1-9012-9042-0808-ffff-8000', 'Two step': '150-1-8820-8000-0808-aaaa-0000', 'Punk': '175-1-8a8a-0000-2222-aaaa-8000' }, beat = null, step = -1, clock = 0, nextT = 0, bus = {};
+  var DR = ['Kick', '808', 'Snare', 'Hat', 'Crash'],  step = -1, clock = 0, nextT = 0, bus = {};
   function parse(c) { var m = /^(\d{2,3})-([01])-((?:[0-9a-f]{4}-){4}[0-9a-f]{4})$/.exec(c || ''); return m && +m[1] >= 80 && +m[1] <= 200 ? { bpm: +m[1], dirt: m[2] === '1', rows: m[3].split('-').map(function (h) { return parseInt(h, 16); }) } : null; }
   function code(b) { return b.bpm + '-' + (b.dirt ? 1 : 0) + '-' + b.rows.map(function (r) { return ('000' + r.toString(16)).slice(-4); }).join('-'); }
   function out(dirty) {
@@ -255,12 +255,6 @@
   }
   function halt() { clearInterval(clock); clock = 0; step = -1; mark(); }
   function mark() { [].forEach.call(document.querySelectorAll('.seq [data-cell]'), function (e) { e.classList.toggle('now', +e.dataset.cell.split(':')[1] === step); }); }
-  P.maker = function (id) {
-    beat = beat || A.store('beat') && parse(A.store('beat')) || parse(PRE['Trap metal']); A.theme('#c4000c'); A.leave = halt;
-    return A.topBack('Beat maker') + '<p class="note" style="padding-bottom:18px">Tap squares to add hits. Each row is one bar of 16 steps.</p><div class="seq">' + DR.map(function (n, r) { return '<div><b>' + n + '</b><span>' + Array.apply(null, Array(16)).map(function (_, c) { var on = beat.rows[r] >> (15 - c) & 1; return '<button data-cell="' + r + ':' + c + '" class="' + (on ? 'hit' : '') + (c % 4 === 0 ? ' q' : '') + '" aria-pressed="' + !!on + '" aria-label="' + n + ' step ' + (c + 1) + '"></button>'; }).join('') + '</span></div>'; }).join('') + '</div>' +
-      '<div class="acts pad">' + btn(svg('play') + 'Play', 'data-bplay', 1) + btn('Clear', 'data-bclear') + (A.online ? btn('Post it', 'data-bpost') : '') + '</div><form style="padding-top:12px"><label>Speed: <span id="bpm">' + beat.bpm + '</span> BPM<input type="range" min="80" max="200" value="' + beat.bpm + '" data-bpm></label><label class="check"><input type="checkbox" data-dirt' + (beat.dirt ? ' checked' : '') + '>Distortion</label></form><h2>Start from</h2>' + Object.keys(PRE).map(function (k) { return A.row(k, parse(PRE[k]).bpm + ' BPM', 'data-bpre="' + esc(k) + '"'); }).join('');
-  };
-  document.addEventListener('input', function (e) { if ('bpm' in e.target.dataset) { beat.bpm = +e.target.value; $('#bpm').textContent = beat.bpm; A.store('beat', code(beat)); } if ('dirt' in e.target.dataset) { beat.dirt = e.target.checked; A.store('beat', code(beat)); if (clock) run(beat); } });
   A.beat = { find: function (t) { var m = /\[beat:([0-9a-f-]+)\]/.exec(t || ''); return m && parse(m[1]) ? m[1] : null; }, strip: function (t) { return String(t || '').replace(/\s*\[beat:[0-9a-f-]+\]/, ''); }, play: function (c) { if (clock) { halt(); return false; } run(parse(c), 64); return true; } };
 
   // ---- starting, tapping, keys ----
@@ -290,11 +284,6 @@
     else if (a.ord) { i = +a.ord; if (g.done || g.got.indexOf(i) >= 0) return true; g.got.push(i); if (g.got.length === g.mix.length) { g.done = true; g.right = g.got.filter(function (m, n) { return g.mix[m] === g.r.tracks[n]; }).length; } A.render(true); }
     else if ('ordundo' in a) { g.got.pop(); A.render(true); }
     else if ('ordend' in a) over(Math.round(10 * g.right / g.mix.length), g.right + ' of ' + g.mix.length);
-    else if (a.cell) { var c = a.cell.split(':'), bit = 1 << (15 - c[1]); beat.rows[c[0]] ^= bit; b.classList.toggle('hit'); b.setAttribute('aria-pressed', !!(beat.rows[c[0]] & bit)); A.store('beat', code(beat)); if (!clock && beat.rows[c[0]] & bit) drum(+c[0], ctx().currentTime + .01, out(beat.dirt)); }
-    else if ('bplay' in a) { if (clock) { halt(); b.innerHTML = svg('play') + 'Play'; } else { run(beat); b.innerHTML = svg('pause') + 'Stop'; } }
-    else if ('bclear' in a) { halt(); beat.rows = [0, 0, 0, 0, 0]; A.store('beat', code(beat)); A.render(true); }
-    else if (a.bpre) { beat = parse(PRE[a.bpre]); A.store('beat', code(beat)); A.render(true); }
-    else if ('bpost' in a) { if (!beat.rows.some(Boolean)) { A.toast('Add some hits first.'); return true; } A.draft = { cat: 'beats', title: 'My beat', body: '', tail: '[beat:' + code(beat) + ']' }; A.newThread(); }
     else return false;
     return true;
   };
