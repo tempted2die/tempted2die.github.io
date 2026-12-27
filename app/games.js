@@ -117,18 +117,20 @@
   function ratTune() { var l = songs(); if (!l.length) return; tune.src = pick(l).p; tune.volume = .75; var p = tune.play(); if (p) p.catch(function () { }); }
   tune.addEventListener('ended', function () { if (live('rat')) ratTune(); });
   function ell(x, c, cx, cy, rx, ry, rot) { x.fillStyle = c; x.beginPath(); x.ellipse(cx, cy, rx, ry, rot || 0, 0, 7); x.fill(); }
-  function drawRat(x, px, py, air, t) { // feet at px,py on a 240-wide world
+  function drawRat(x, px, py, air, t, img) { // feet at px,py on a 240-wide world
     x.save(); x.translate(Math.round(px), Math.round(py)); if (air) x.rotate(-.14);
-    [[0, -15, 12, 9], [7, -26, 8, 7], [14, -24, 5, 3.6], [2, -32, 4, 4], [19, -24, 1.7, 1.5]].forEach(function (e) { ell(x, '#fff', e[0], e[1], e[2] + 1.6, e[3] + 1.6); });
-    x.strokeStyle = '#d98a94'; x.lineWidth = 2; x.beginPath(); x.moveTo(-9, -10); x.quadraticCurveTo(-20, -10 + Math.sin(t * 9) * 3, -23, -20); x.stroke();
+    if (!img) [[0, -15, 12, 9], [7, -26, 8, 7], [14, -24, 5, 3.6], [2, -32, 4, 4], [19, -24, 1.7, 1.5]].forEach(function (e) { ell(x, '#fff', e[0], e[1], e[2] + 1.6, e[3] + 1.6); });
+    if (!img) { x.strokeStyle = '#d98a94'; x.lineWidth = 2; x.beginPath(); x.moveTo(-9, -10); x.quadraticCurveTo(-20, -10 + Math.sin(t * 9) * 3, -23, -20); x.stroke(); }
     x.fillStyle = '#c79a5c'; x.fillRect(-15, -4, 31, 2); x.fillRect(-17, -5, 3, 2); x.fillRect(15, -5, 3, 2); ell(x, '#fff', -9, -1, 2, 2); ell(x, '#fff', 10, -1, 2, 2);
     x.fillStyle = '#fff'; x.fillRect(-8, -8, 8, 4); x.fillRect(3, -8, 8, 4);
+    if (img) { x.drawImage(img, -23, -52, 46, 46); x.restore(); return; }
     ell(x, '#c41822', 0, -15, 12, 9); ell(x, '#8f0f18', -1, -9, 9, 3); ell(x, '#6d6a72', 7, -26, 8, 7); ell(x, '#6d6a72', 14, -24, 5, 3.6); ell(x, '#e79aa5', 19, -24, 1.7, 1.5);
     ell(x, '#6d6a72', 2, -32, 4, 4); ell(x, '#e79aa5', 2, -32, 2.3, 2.3); ell(x, '#fff', 9, -28, 2.2, 2.2); ell(x, '#000', 10, -28, 1.2, 1.2);
     ell(x, '#c41822', 8, -17, 4, 2.6, -.3); x.fillStyle = '#eee'; x.fillRect(12, -22, 5, 7); x.fillStyle = '#a04fe0'; x.fillRect(12, -22, 5, 2); x.restore();
   }
   function ratStart() {
     var g = begin('rat'); A.stopMusic(); ratTune(); g.m = 0; g.t = 0; g.coins = 0; g.y = 0; g.v = 0; g.jumps = 0; g.obs = []; g.gold = []; g.next = 1.6; g.boards = []; g.nb = .5; g.list = shuffle(uniqueCovers()); g.last = 0; A.render(); window.scrollTo(0, 0);
+    var look = A.myLook && A.myLook(); if (look) load(A.char.picture(look)).then(function (i) { g.img = i; }).catch(function () { });
     g.list.slice(0, 10).forEach(function (r) { load(r.art).then(function (i) { ratCovers.push(i); if (ratCovers.length > 14) ratCovers.shift(); }).catch(function () { }); });
   }
   function jump() { var g = st; if (!live('rat') || g.dead) return; if (g.jumps < 2) { g.v = g.jumps ? 205 : 235; g.jumps++; } }
@@ -157,7 +159,7 @@
       else if (o.k === 'barrel') { x.fillStyle = '#ff6a1a'; x.fillRect(o.x, b - 19, 14, 19); x.fillStyle = '#fff'; x.fillRect(o.x, b - 15, 14, 3); x.fillRect(o.x, b - 8, 14, 3); }
       else { x.fillStyle = '#111'; x.fillRect(o.x, b - 27, 17, 27); x.strokeStyle = '#fff'; x.lineWidth = 1; x.strokeRect(o.x + .5, b - 26.5, 16, 26); ell(x, '#555', o.x + 8.5, b - 19, 5, 5); ell(x, '#555', o.x + 8.5, b - 8, 5, 5); }
     });
-    drawRat(x, 46, G - g.y, g.y > 1, g.t); x.fillStyle = ink; x.textAlign = 'left'; x.font = '26px Jacquard'; x.fillText(P.score(), 10, 28); x.textAlign = 'right'; x.font = '700 8px Archivo'; x.fillText(A.noFeat(r.title), W - 10, 20);
+    drawRat(x, 46, G - g.y, g.y > 1, g.t, g.img); x.fillStyle = ink; x.textAlign = 'left'; x.font = '26px Jacquard'; x.fillText(P.score(), 10, 28); x.textAlign = 'right'; x.font = '700 8px Archivo'; x.fillText(A.noFeat(r.title), W - 10, 20);
     if (g.m < 14) { x.textAlign = 'center'; x.font = '700 10px Archivo'; x.fillText('Tap to jump. Tap again in the air.', W / 2, 60); }
     if (g.dead) { if (!g.end) g.end = now; if (now - g.end > 700) { tune.pause(); var s = P.score(); over(s, s.toLocaleString() + ' points'); return; } }
     raf = requestAnimationFrame(ratDraw);
@@ -166,7 +168,7 @@
     A.leave = function () { cancelAnimationFrame(raf); };
     if (live('rat')) { A.theme('#000000'); A.after = function () { cancelAnimationFrame(raf); st.last = 0; raf = requestAnimationFrame(ratDraw); }; return top('rat') + '<canvas id="game" class="game" data-jump role="img" aria-label="A rat on a skateboard. Press space or tap to jump."></canvas>'; }
     if (songs().length < 8) A.goLive();
-    return intro('rat', 'Tap or press space to jump, and again for a double jump. Coins are worth 3 points. The street changes with every cover, and one of my songs plays while you skate.');
+    return intro('rat', 'Tap or press space to jump, and again for a double jump. Coins are worth 3 points. The street changes with every cover, and one of my songs plays while you skate. Once you\'ve made a character, it does the skating.');
   };
 
   // ================= Cover up =================

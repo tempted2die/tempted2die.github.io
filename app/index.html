@@ -103,6 +103,10 @@ label small{font-weight:450;font-size:14px;opacity:.85;display:block;margin-top:
 .price{display:none;margin-top:8px}div:has(>label>input[value=coins]:checked)>.price{display:block}
 .msg{margin:0 var(--pad) 12px;max-width:78%;width:fit-content;padding:10px 14px;box-shadow:inset 0 0 0 2px var(--ink)}.msg.mine{margin-left:auto;background:var(--ink);color:var(--flood)}.msg i{font-style:normal;font-size:13px;opacity:.8}
 video.pic{max-height:70vh;background:#000!important}
+.ava,.row .ava{width:44px;height:44px;flex:none;display:block}.streak{margin-bottom:18px}.by.pad{margin:8px 0}.row.mychr .ava{width:92px;height:92px}
+.closet .stage{position:sticky;top:0;z-index:3;background:var(--flood);display:flex;gap:16px;align-items:center;padding:10px var(--pad) 14px}#cbig{width:min(44vw,200px);flex:none;background:#fff}#cbig svg{display:block;width:100%;height:auto;aspect-ratio:1}#cbuy{flex:1;min-width:0;display:grid;gap:8px}#cbuy .btn{width:100%;white-space:normal;padding:0 10px}#cbuy p{font-size:15px;line-height:1.35}.bal{display:flex;gap:8px;align-items:center;font-weight:750}
+.tiles3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:0 var(--pad)}.tiles3 button{background:#fff;color:#000;text-align:left;padding:0 0 9px;display:flex;flex-direction:column}.tiles3 svg.chr{display:block;width:100%;height:auto;aspect-ratio:1}.tiles3 b,.tiles3 i{padding:0 9px;font-size:14px;line-height:1.25;font-style:normal}.tiles3 b{padding-top:7px}.tiles3 i{display:flex;gap:5px;align-items:center;margin-top:2px}.tiles3 i svg{width:16px;height:16px}.tiles3 [aria-pressed=true]{outline:5px solid #000;outline-offset:-5px}
+#clist h3{font-size:16px;font-weight:700;padding:16px var(--pad) 8px}#clist h3:first-child{padding-top:0}.dots{display:flex;flex-wrap:wrap;gap:8px;padding:0 var(--pad)}.dots button{width:48px;height:48px;padding:5px}.dots span{display:block;width:100%;height:100%;border:2px solid #000}.dots [aria-pressed=true]{background:#000}.dots [aria-pressed=true] span{border-color:#fff}
 .sm{flex:none;min-height:44px;padding:0 14px;font-size:15px}
 .tag{display:inline-block;box-shadow:inset 0 0 0 1.5px var(--ink);padding:2px 8px;font-size:13px;font-weight:650;margin-left:2px}
 .fpic{display:block;max-width:100%;max-height:380px;margin:10px 0 4px;background:#0002;cursor:zoom-in}.fpic.full{max-height:none;cursor:zoom-out}
@@ -133,7 +137,7 @@ nav .wide{display:none}
 .wall.pc{width:calc(100% - 2*var(--pad));max-width:640px;aspect-ratio:16/9}
 @media(hover:hover){.row:hover:not(.on):not(.off){background:color-mix(in srgb,var(--ink) 10%,transparent)}.cov:hover img,.vid:hover img{outline:3px solid var(--ink)}nav button:hover{opacity:1}}
 @media(min-width:900px){
-nav .wide{display:flex}.games{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}.streak{max-width:560px}.game{max-width:560px;height:calc(100vh - 200px);margin:0 var(--pad);width:calc(100% - 2*var(--pad))}.game[data-jump]{max-width:900px}.cov1{margin-left:var(--pad)}.seq span{gap:5px}.seq{max-width:860px}.fpic{max-width:560px}
+nav .wide{display:flex}.games{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}.closet{display:grid;grid-template-columns:300px minmax(0,1fr);align-items:start}.closet .stage{flex-direction:column;align-items:stretch;top:20px}#cbig{width:100%}.tiles3{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.streak{max-width:560px}.game{max-width:560px;height:calc(100vh - 200px);margin:0 var(--pad);width:calc(100% - 2*var(--pad))}.game[data-jump]{max-width:900px}.cov1{margin-left:var(--pad)}.seq span{gap:5px}.seq{max-width:860px}.fpic{max-width:560px}
 #app[data-v=play]{max-width:1100px}#app[data-v=play-page]{max-width:900px}
 :root{--pad:32px;--side:216px}
 body{padding:0 0 110px var(--side)}
@@ -167,5 +171,5 @@ form{max-width:600px;padding:0 var(--pad)}.opts{max-width:600px}.chips{flex-wrap
 <div id="dock"><div id="mini"><div id="bar"></div><img id="mi" alt=""><button class="t" id="mt"><b></b><i></i></button><button class="ic" id="mp" aria-label="Pause"></button><button class="ic" id="mn" aria-label="Next track"></button></div>
 <nav id="nav" aria-label="Main"></nav></div>
 <dialog id="sheet"></dialog>
-<script src="data.js?v=e3388fba"></script><script src="config.js?v=b629facb"></script><script src="app.js?v=d1268999"></script><script src="fans.js?v=303b9145"></script><script src="games.js?v=cd34e388"></script><script src="community.js?v=94a10f2f"></script><script src="web.js"></script>
+<script src="data.js?v=e3388fba"></script><script src="config.js?v=b629facb"></script><script src="app.js?v=d1268999"></script><script src="fans.js?v=303b9145"></script><script src="char.js?v=1c83514f"></script><script src="games.js?v=699ac977"></script><script src="community.js?v=73618e78"></script><script src="web.js"></script>
 </body></html>

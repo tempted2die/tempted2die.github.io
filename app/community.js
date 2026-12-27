@@ -44,7 +44,7 @@
   var CATS = [['all', 'Everything'], ['general', 'General'], ['music', 'The music'], ['beats', 'Beats and production'], ['yours', 'Your own stuff']];
   function catName(c) { return (CATS.filter(function (x) { return x[0] === c; })[0] || ['', 'Drops'])[1]; }
   function ago(d) { var s = (Date.now() - new Date(d)) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' hr ago'; if (s < 604800) { var n = Math.floor(s / 86400); return n + (n === 1 ? ' day ago' : ' days ago'); } return new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); }
-  function who(o) { return o.by_owner ? '<span class="boss">' + esc(o.author) + '</span>' : '<b>' + esc(o.author) + '</b>' + (o.flair ? '<span class="tag">' + esc(o.flair) + '</span>' : ''); }
+  function who(o) { return A.char.face(o.look, o.author) + (o.by_owner ? '<span class="boss">' + esc(o.author) + '</span>' : '<b>' + esc(o.author) + '</b>' + (o.flair ? '<span class="tag">' + esc(o.flair) + '</span>' : '')); }
   // ---- forum pictures ----
   var PIC = {};
   function signPics(l) { var need = l.map(function (x) { return x.pic; }).filter(function (p) { return p && !PIC[p]; }); return need.length ? sign(need, 'forum').then(function (m) { Object.keys(m).forEach(function (k) { PIC[k] = m[k]; }); }) : Promise.resolve(); }
@@ -178,7 +178,7 @@
   A.pages.account = function () {
     A.theme('#7a3bdc'); if (!me) return A.pages.login();
     return A.topBack() + slot('more', 'account', function () { return rpc('me').then(function (m) { if (!m) throw new Error('Your account needs a username.'); setMe(m); return m; }); }, function (m) {
-      return '<h1 class="big mid pad" style="padding-bottom:18px">' + esc(m.username) + '</h1>' + (m.banned ? '<p class="pad sub">This account can\'t post anymore.</p>' : '') +
+      return '<h1 class="big mid pad" style="padding-bottom:18px">' + esc(m.username) + '</h1><button class="row mychr" data-go="play:me">' + A.char.face(m.look, m.username) + '<span class="t"><b>Your character</b><i>' + (m.look ? 'Change your look' : 'You haven\'t made one yet, so this one got picked for you') + '</i></span></button>' + (m.banned ? '<p class="pad sub">This account can\'t post anymore.</p>' : '') +
         (m.owner ? '<p class="pad" style="padding-bottom:18px">' + count(m.members, 'member') + '</p>' + A.row('Post a drop', 'A song, picture, link or message', 'data-go="drops:new"') + A.row('Reports', m.reports ? count(m.reports, 'open report') : 'None open', 'data-go="more:reports"') + A.row('Pictures to check', m.pics ? m.pics + ' waiting' : 'None waiting', 'data-go="more:pics"') + A.row('Poll', 'Ask your fans something', 'data-go="more:poll"') + A.row('Banned accounts', '', 'data-go="more:banned"') : '') +
         A.row('The rules', '', 'data-go="more:rules"') + m.blocked.map(function (n) { return A.row('Unblock ' + n, 'You don\'t see their posts', 'data-unblock="' + esc(n) + '"'); }).join('') + A.row('Log out', '', 'data-logout') +
         (m.owner ? '' : A.row('Delete my account', 'Removes your account, posts, DMs and coins', 'data-delme')) +
@@ -196,10 +196,10 @@
     return A.topBack() + '<h1 class="big mid pad" style="padding-bottom:18px">Banned accounts</h1>' + slot('more', 'banned', function () { return rpc('owner_banned'); }, function (l) { return l.length ? l.map(function (n) { return A.row(n, 'Tap to let them back in', 'data-unban="' + esc(n) + '"'); }).join('') : '<p class="pad sub">Nobody\'s banned.</p>'; });
   };
   // ---- TemptedCoin ----
-  var WHY = { post: 'Forum post', removed: 'Post removed', game: 'Game', unlock: 'Unlocked', refund: 'Drop taken down', dm: 'DM with tempted2die', 'dm refund': 'DM refunded', gift: 'Gift from tempted2die', 'check-in': 'Daily check-in', mission: 'Mission', badge: 'Badge', tag: 'Name tag', poll: 'Voted in a poll', bought: 'Bought', 'payment returned': 'Payment refunded' };
+  var WHY = { post: 'Forum post', removed: 'Post removed', game: 'Game', unlock: 'Unlocked', refund: 'Drop taken down', dm: 'DM with tempted2die', 'dm refund': 'DM refunded', gift: 'Gift from tempted2die', 'check-in': 'Daily check-in', mission: 'Mission', badge: 'Badge', tag: 'Name tag', gear: 'Character', poll: 'Voted in a poll', bought: 'Bought', 'payment returned': 'Payment refunded' };
   function shop() { return http('/functions/v1/coins', { method: 'GET' }).catch(function () { return { ready: false, packs: [] }; }); }
   function heading(t) { return '<h1 class="big mid pad" style="padding-bottom:18px">' + t + '</h1>'; }
-  function noteOf(x) { return !x.note ? '' : x.why === 'game' ? (A.GAMES[x.note] || [''])[0] : MIS[x.note] ? MIS[x.note] : BAD[x.note] ? BAD[x.note][0] : x.note; }
+  function noteOf(x) { return !x.note ? '' : x.why === 'gear' ? (A.char.GEAR[x.note] || ['', ''])[1] : x.why === 'game' ? (A.GAMES[x.note] || [''])[0] : MIS[x.note] ? MIS[x.note] : BAD[x.note] ? BAD[x.note][0] : x.note; }
   function log(l) { return l.length ? l.map(function (x) { return '<div class="row off"><span class="t"><b>' + (x.why === 'game' && noteOf(x) ? esc(noteOf(x)) : esc(WHY[x.why] || x.why) + (noteOf(x) ? ': ' + esc(noteOf(x)) : '')) + '</b><i>' + ago(x.at) + '</i></span><span class="d">' + (x.amount > 0 ? '+' : '\u2212') + Math.abs(x.amount).toLocaleString() + '</span></div>'; }).join('') : '<p class="pad sub" style="margin-top:0">Nothing yet.</p>'; }
   A.pages.coins = function () {
     A.theme('#f5b81c');
@@ -210,7 +210,7 @@
         '<h2>DMs</h2><form data-form="dmset"><label class="check"><input type="checkbox" name="open"' + (c.dm_open ? ' checked' : '') + '>Fans can buy DMs</label><label>Price in coins<input name="price" type="number" inputmode="numeric" min="1" max="100000" step="1" value="' + c.dm_price + '" required></label><p class="err" role="alert"></p><button class="btn fill">Save</button></form>' +
         '<h2>Games</h2><form data-form="cap"><label>Most coins a fan can earn from games a day<input name="cap" type="number" inputmode="numeric" min="0" max="10000" step="1" value="' + c.game_cap + '" required></label><p class="err" role="alert"></p><button class="btn fill">Save</button></form><h2>Sell something</h2>' + A.row('Post a drop that costs coins', 'Pick “Costs TemptedCoin” when you make it', 'data-go="drops:new"') + '<h2>Buying with money</h2><p class="pad">' + (s.ready ? 'Open. ' : 'Not open yet. It needs a Stripe account. ') + 'Packs: ' + s.packs.map(function (p) { return coins(p.coins) + ' for $' + (p.cents / 100).toFixed(2); }).join(', ') + '.</p>';
       return '<h1 class="big pad">' + c.coins.toLocaleString() + '</h1><p class="pad sub" style="margin-top:4px">TemptedCoin</p>' +
-        '<h2>Spend</h2>' + A.row('Unreleased songs and media', 'In Drops, marked with a price', 'data-go="drops:"', 'drop') + A.row('Name tags', 'A title next to your name in the forum', 'data-go="play:tags"', 'chat') + A.row('DM tempted2die', c.dm_open ? coins(c.dm_price) + ', 18 and up' : 'Closed right now', 'data-go="more:dms"', 'chat') +
+        '<h2>Spend</h2>' + A.row('Unreleased songs and media', 'In Drops, marked with a price', 'data-go="drops:"', 'drop') + A.row('Your character', 'Hats, chains, wings, backgrounds and more', 'data-go="play:me"', 'heart') + A.row('Name tags', 'A title next to your name in the forum', 'data-go="play:tags"', 'chat') + A.row('DM tempted2die', c.dm_open ? coins(c.dm_price) + ', 18 and up' : 'Closed right now', 'data-go="more:dms"', 'chat') +
         '<h2>Earn</h2>' + A.row('Play', c.game_left ? 'Games pay up to ' + coins(c.game_left) + ' more today. Check-ins, missions and badges pay on top' : 'You\'ve hit today\'s limit for games. Missions and badges still pay', 'data-go="play:"', 'play2') + A.row('Post in the forum', c.post_left ? '10 for a thread, 3 for a reply, up to ' + c.post_left + ' more today' : 'You\'ve hit today\'s 50', 'data-go="forum:"') + '<p class="note" style="padding-top:10px">Posts need at least 20 characters to earn. Daily limits reset at midnight UTC.</p>' +
         '<h2>Buy</h2>' + (s.ready ? s.packs.map(function (p) { return '<button class="row" data-buy="' + esc(p.id) + '"><span class="t"><b>' + coins(p.coins) + '</b></span><span class="d" style="font-weight:700;opacity:1">$' + (p.cents / 100).toFixed(2) + '</span></button>'; }).join('') + '<p class="note" style="padding-top:10px">You pay on Stripe\'s page. Coins only work in this app and can\'t be cashed out. Under 18? Ask a parent first. Problem with a purchase? Email ' + esc(A.D.email) + '.</p>' : '<p class="pad">Buying coins isn\'t open yet. You can earn them for now.</p>') +
         '<h2>History</h2>' + log(c.log);
@@ -247,13 +247,13 @@
   }
   function tiles(best) { return '<div class="games">' + Object.keys(A.GAMES).map(function (k) { var g = A.GAMES[k], b = best && best[k]; return '<button data-go="play:' + k + '" style="background:' + g[2] + ';color:' + (1.05 / (A.lum(g[2]) + .05) > (A.lum(g[2]) + .05) / .05 ? '#fff' : '#000') + '"><b>' + esc(g[0]) + '</b><i>' + esc(g[1]) + '</i>' + (b ? '<u>Best: ' + b.toLocaleString() + (k === 'hits' ? '%' : '') + '</u>' : '') + '</button>'; }).join('') + '</div>'; }
   A.V.play = function (id) {
-    if (A.quitGame) A.quitGame(id); if (id === 'quiz') return A.pages.quiz(); if (A.games[id]) return A.games[id](); if (id === 'board') return board(); if (id === 'tags') return tags(); if (id === 'badges') return badges();
+    if (A.quitGame) A.quitGame(id); if (id === 'quiz') return A.pages.quiz(); if (A.games[id]) return A.games[id](); if (id === 'board') return board(); if (id === 'tags') return tags(); if (id === 'me') return closet(); if (id === 'badges') return badges();
     A.theme('#f52fd2'); var s = A.songOfDay(); if (!A.isLive()) A.goLive().then(function () { if (A.isLive() && here('play', null) && !s) A.render(true); });
     return '<div class="top"><span class="mark">Play</span>' + (me && !me.owner ? '<button data-go="more:coins">' + svg('coin') + (me.coins || 0).toLocaleString() + '</button>' : '') + '</div>' + slot('play', null, function () { return rpc('hub'); }, function (h) {
       if (me && h.coins != null) { me.coins = h.coins; setMe(me); }
       return (!me ? '<div class="pad"><p class="sub" style="margin:0 0 14px">Play anything. Log in and it earns TemptedCoin.</p></div><div class="acts pad" style="margin-top:0"><button class="btn fill" data-go="more:login">Log in or sign up</button></div>' : me.owner ? '' :
         '<div class="streak pad"><div class="days">' + [1, 2, 3, 4, 5, 6, 7].map(function (d) { var n = h.streak ? (h.streak - 1) % 7 + 1 : 0; return '<span class="' + (d <= n && !(n === 7 && !h.checked) ? 'on' : '') + '">' + [5, 10, 10, 15, 15, 20, 50][d - 1] + '</span>'; }).join('') + '</div>' + (h.checked ? '<p>Checked in. ' + (h.streak > 1 ? h.streak + ' days in a row. ' : '') + 'Tomorrow pays ' + h.next_pay + '.</p>' : '<button class="btn fill" data-checkin>Check in for ' + coins(h.next_pay) + '</button>') + '</div>') +
-        '<h2>Games</h2>' + (h.cap != null && me && !me.owner ? '<p class="note" style="padding-bottom:14px">' + (h.game_left ? 'Games pay up to ' + coins(h.game_left) + ' more today.' : 'You\'ve hit today\'s limit for games. Scores still count.') + '</p>' : '') + tiles(h.best) +
+        '<button class="row mychr" data-go="play:me">' + A.char.face(me ? me.look : A.store('draft-look') || { c: 'rat' }, me && me.username) + '<span class="t"><b>Your character</b><i>' + (me && me.look ? 'Change your look or buy something new' : 'Pick one and dress it up. It shows next to your name') + '</i></span></button>' + '<h2>Games</h2>' + (h.cap != null && me && !me.owner ? '<p class="note" style="padding-bottom:14px">' + (h.game_left ? 'Games pay up to ' + coins(h.game_left) + ' more today.' : 'You\'ve hit today\'s limit for games. Scores still count.') + '</p>' : '') + tiles(h.best) +
         '<div style="height:18px"></div>' + A.row('This week\'s scores', 'Resets every Monday', 'data-go="play:board"', 'fire') + A.row('Beat maker', 'Make a beat and post it to the forum', 'data-go="play:maker"', 'wave') +
         (h.missions && !me.owner ? '<h2>Today\'s missions</h2>' + h.missions.map(function (m) { return task(MIS[m.key] || m.key, m.got ? 'Back tomorrow with a new one' : 'Resets at midnight UTC', m, m.key); }).join('') : '') +
         (s ? '<h2>Song of the day</h2><button class="row" data-play="' + s.r.id + ':' + s.r.tracks.map(function (t) { return A.noFeat(t.title); }).indexOf(s.t) + '"><img src="' + esc(s.r.art) + '" alt=""><span class="t"><b>' + esc(s.t) + '</b><i>' + esc(A.noFeat(s.r.title)) + '</i></span>' + svg('play') + '</button>' + A.row('Talk about it', 'Starts a forum thread', 'data-sotd') : '') +
@@ -264,7 +264,7 @@
   function board() {
     A.theme('#f5b81c');
     return A.topBack() + heading('This week\'s scores') + '<div class="chips">' + Object.keys(A.GAMES).map(function (k) { return '<button data-board="' + k + '" aria-pressed="' + (k === bk) + '">' + esc(A.GAMES[k][0]) + '</button>'; }).join('') + '</div>' + slot('play', 'board', function () { return rpc('board', { name: bk }); }, function (l) {
-      return l.length ? l.map(function (x, i) { return '<div class="row off' + (x.me ? ' on' : '') + '"><span class="n">' + (i + 1) + '</span><span class="t"><b>' + esc(x.name) + '</b>' + (x.flair ? '<i>' + esc(x.flair) + '</i>' : '') + '</span><span class="d">' + x.score.toLocaleString() + (bk === 'hits' ? '%' : '') + '</span></div>'; }).join('') : '<p class="pad sub">Nobody\'s played this one this week. First place is open.</p><div class="acts pad"><button class="btn fill" data-go="play:' + bk + '">Play ' + esc(A.GAMES[bk][0]) + '</button></div>';
+      return l.length ? l.map(function (x, i) { return '<div class="row off' + (x.me ? ' on' : '') + '"><span class="n">' + (i + 1) + '</span>' + A.char.face(x.look, x.name) + '<span class="t"><b>' + esc(x.name) + '</b>' + (x.flair ? '<i>' + esc(x.flair) + '</i>' : '') + '</span><span class="d">' + x.score.toLocaleString() + (bk === 'hits' ? '%' : '') + '</span></div>'; }).join('') : '<p class="pad sub">Nobody\'s played this one this week. First place is open.</p><div class="acts pad"><button class="btn fill" data-go="play:' + bk + '">Play ' + esc(A.GAMES[bk][0]) + '</button></div>';
     });
   }
   function badges() { A.theme('#f52fd2'); if (!me) return A.pages.login(); return A.topBack('Play') + heading('Badges') + slot('play', 'badges', function () { return rpc('hub'); }, function (h) { return h.badges.map(function (b) { var n = BAD[b.key] || [b.key, '']; return task(n[0], n[1], b, b.key); }).join(''); }); }
@@ -274,6 +274,39 @@
       return h.tags.map(function (t) { var on = h.flair === t.name; return '<div class="row off"><span class="t"><b><span class="tag" style="margin:0">' + esc(t.name) + '</span></b></span><button class="btn sm' + (on ? ' fill' : '') + '" data-tagset="' + esc(on ? '' : t.name) + '" data-cost="' + (t.own ? 0 : t.price) + '">' + (on ? 'Take off' : t.own ? 'Wear it' : coins(t.price)) + '</button></div>'; }).join('');
     });
   }
+  // ---- your character ----
+  A.myLook = function () { return me && me.look; };
+  var cd = null, cg = {}, ct = 'who', CT = [['who', 'Character'], ['col', 'Colors'], ['head', 'Hats'], ['face', 'Face'], ['neck', 'Neck'], ['top', 'Shirts'], ['hand', 'Hands'], ['back', 'Back'], ['scene', 'Background']];
+  function closet() {
+    A.theme('#eba3a0');
+    return A.topBack('Your character') + slot('play', 'me', function () { return rpc('closet'); }, function (d) {
+      cg = {}; d.gear.forEach(function (g) { cg[g.key] = g; }); if (me && d.coins != null) { me.coins = d.coins; me.look = d.look; setMe(me); }
+      cd = A.char.clean(A.store('draft-look') || d.look || (me ? A.char.guess(me.username) : { c: 'rat' }));
+      return '<div class="closet"><div class="stage"><div id="cbig"></div><div id="cbuy"></div></div><div class="cside"><div class="chips">' + CT.map(function (t) { return '<button data-ctab="' + t[0] + '" aria-pressed="' + (t[0] === ct) + '">' + t[1] + '</button>'; }).join('') + '</div><div id="clist">' + clist() + '</div></div></div>' + (setTimeout(cpaint, 0), '');
+    });
+  }
+  function copy(k, v) { var z = {}; Object.keys(cd).forEach(function (q) { z[q] = cd[q]; }); if (v === '') delete z[k]; else z[k] = v; return z; }
+  function tile(k, v, name, sub) { var on = v === '' ? !cd[k] : cd[k] === v; return '<button data-try="' + k + ':' + v + '" aria-pressed="' + on + '">' + A.char.draw(copy(k, v)) + '<b>' + esc(name) + '</b>' + (sub ? '<i>' + sub + '</i>' : '') + '</button>'; }
+  function dots(k, title, l) { return '<h3>' + title + '</h3><div class="dots">' + l.map(function (c, i) { return '<button data-try="' + k + ':' + i + '" aria-pressed="' + (cd[k] === i) + '" aria-label="' + title + ' ' + (i + 1) + '"><span style="background:' + c + '"></span></button>'; }).join('') + '</div>'; }
+  function clist() {
+    var C = A.char;
+    if (ct === 'who') return '<div class="tiles3">' + Object.keys(C.WHO).map(function (k) { return tile('c', k, C.WHO[k].n); }).join('') + '</div>';
+    if (ct === 'col') return dots('f', cd.c === 'person' ? 'Skin' : cd.c === 'skull' ? 'Bone' : cd.c === 'ghost' ? 'Sheet' : 'Fur', C.WHO[cd.c].c) + dots('t', 'Hoodie', C.HOOD) + '<h3>Eyes</h3><div class="tiles3">' + C.EYES.map(function (n, i) { return tile('e', i, n); }).join('') + '</div>' + (cd.c === 'person' ? dots('k', 'Hair color', C.HAIR) + '<h3>Hair</h3><div class="tiles3">' + C.STYLE.map(function (s, i) { return tile('h', i, s[0]); }).join('') + '</div>' : '');
+    return '<div class="tiles3">' + tile(ct, '', 'Nothing') + Object.keys(cg).filter(function (k) { return cg[k].slot === ct && C.GEAR[k]; }).map(function (k) { return tile(ct, k, C.GEAR[k][1], cg[k].own ? 'Yours' : svg('coin') + cg[k].price); }).join('') + '</div>';
+  }
+  function cneed() { return A.char.SLOTS.map(function (s) { return cg[cd[s]]; }).filter(function (g) { return g && !g.own; }); }
+  function cpaint() {
+    if (!$('#cbig')) return; var need = cneed(), cost = need.reduce(function (a, g) { return a + g.price; }, 0), same = me && me.look && JSON.stringify(A.char.clean(me.look)) === JSON.stringify(cd);
+    $('#cbig').innerHTML = A.char.draw(cd);
+    $('#cbuy').innerHTML = (me && !me.owner ? '<p class="bal">' + svg('coin') + (me.coins || 0).toLocaleString() + '</p>' : '') + (!me ? '<button class="btn fill" data-go="more:login">Log in to save</button>' : cost > me.coins && !me.owner ? '<p>This look costs ' + coins(cost) + '. You need ' + (cost - me.coins).toLocaleString() + ' more.</p><button class="btn" data-go="play:">Earn coins</button>' : same ? '<p><b>Wearing this now</b></p>' : '<button class="btn fill" data-cwear="' + cost + '">' + (cost ? 'Buy ' + (need.length > 1 ? need.length + ' things' : esc(A.char.GEAR[need[0].key][1])) + ' for ' + coins(cost) : 'Save') + '</button>') + '<button class="btn" data-crand>Shuffle</button>';
+  }
+  function ctry(k, v) { cd = A.char.clean(copy(k, /^[ftehk]$/.test(k) ? +v : v)); if (!me) A.store('draft-look', cd); $('#clist').innerHTML = clist(); cpaint(); }
+  function cwear(b, pay) {
+    b.disabled = true; rpc('wear', { look: cd, pay: pay }).then(function (r) { A.store('draft-look', null); A.char.SLOTS.forEach(function (s) { if (cg[cd[s]]) cg[cd[s]].own = true; }); me.look = r.look; me.coins = r.coins; setMe(me); A.toast(r.bought ? 'Bought. You\'re wearing it.' : 'Saved.'); if ($('#clist')) { $('#clist').innerHTML = clist(); cpaint(); } }).catch(function (e) { b.disabled = false; fail(e); });
+  }
+  // Only picks from what's free or already owned.
+  function crand() { function n(m) { return Math.floor(Math.random() * m); } var C = A.char, k = Object.keys(C.WHO), z = { c: k[n(k.length)], f: n(5), t: n(C.HOOD.length), e: n(4), h: n(C.STYLE.length), k: n(C.HAIR.length) }; C.SLOTS.forEach(function (s) { var o = Object.keys(cg).filter(function (g) { return cg[g].own && cg[g].slot === s; }); if (o.length && Math.random() < .7) z[s] = o[n(o.length)]; }); cd = C.clean(z); if (!me) A.store('draft-look', cd); $('#clist').innerHTML = clist(); cpaint(); }
+
   A.newThread = function () { if (!needLogin()) { if (A.view().tab === 'forum') A.render(); else A.go('forum', 'new'); } };
   A.beatDone = function () { [].forEach.call(document.querySelectorAll('[data-beat]'), function (b) { b.innerHTML = svg('play') + 'Play the beat'; }); };
 
@@ -410,6 +443,10 @@
     else if (a.beat) { b.innerHTML = A.beat.play(a.beat) ? svg('pause') + 'Stop' : svg('play') + 'Play the beat'; }
     else if (a.pic) { k = a.pic.split(':'); var pc = items['p' + k[1]]; rpc('owner_pic', { kind: pc.kind, pid: pc.id, ok: k[0] === '1' }).then(function () { return k[0] === '1' ? null : dropFile(pc.pic); }).then(done(k[0] === '1' ? 'Showing.' : 'Removed.')).catch(fail); }
     else if ('pollend' in a) rpc('owner_poll_end').then(done('Poll ended.')).catch(fail);
+    else if (a.ctab) { ct = a.ctab; [].forEach.call(document.querySelectorAll('[data-ctab]'), function (q) { q.setAttribute('aria-pressed', q.dataset.ctab === ct); }); $('#clist').innerHTML = clist(); }
+    else if (a.try) { k = a.try.split(':'); ctry(k[0], k[1]); }
+    else if (a.cwear) cwear(b, +a.cwear);
+    else if ('crand' in a) crand();
     else if (a.buy) { b.disabled = true; req('/functions/v1/coins', { json: { pack: a.buy } }).then(function (r) { if (!/^https:\/\/checkout\.stripe\.com\//.test(r.url)) throw new Error('The payment page didn\'t open. Try again.'); if (A.inApp) A.open(r.url); else location.href = r.url; }).catch(fail).then(function () { b.disabled = false; }); }
     else if (a.enddm) { k = a.enddm.split(':'); show(k[1] === '1' ? 'End this chat? Nobody can send more messages.' : 'End this chat? There\'s no answer yet, so the coins go back.', [['End chat', 'enddm:' + k[0]]]); }
     else if (a.banfan) act('askban:' + a.banfan);
