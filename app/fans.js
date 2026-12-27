@@ -48,7 +48,7 @@
     return out;
   }
   function begin() {
-    function set() { var p = shuffle(pool()); if (p.length < 8) return false; q = { list: p.slice(0, Math.min(10, p.length)), all: p, n: 0, score: 0, done: false }; ask(); return true; }
+    function set() { var p = shuffle(pool()); if (p.length < 8) return false; q = { list: p.slice(0, Math.min(10, p.length)), all: p, n: 0, score: 0, done: false }; if (A.quizBegin) A.quizBegin(q); ask(); return true; }
     if (!set()) A.goLive().then(function () { if (!set()) A.toast('Couldn\'t load the songs. Check your connection and try again.'); });
   }
   function ask() {
@@ -59,7 +59,7 @@
     A.theme('#f52fd2'); A.leave = function () { sound.pause(); };
     var best = A.store('quiz') || 0;
     if (!q || q.done) return A.topBack('Guess the song') + '<div class="pad"><h1 class="big">' + (q ? q.score + ' of ' + q.list.length : 'Know the songs?') + '</h1><p class="sub">' +
-      (q ? (q.score === q.list.length ? 'Perfect run. Nobody can tell you anything.' : q.score >= q.list.length * .6 ? 'You\'ve been listening.' : 'Go put 3DIE on and come back.') : 'You hear a preview. Pick the title.') + (best ? '<br>Your best: ' + best : '') +
+      (q ? (q.score === q.list.length ? 'Perfect run. Nobody can tell you anything.' : q.score >= q.list.length * .6 ? 'You\'ve been listening.' : 'Go put 3DIE on and come back.') : 'You hear a preview. Pick the title.') + (best ? '<br>Your best: ' + best : '') + (A.quizNote ? '<br><span id="earned">' + esc(A.quizNote(q)) + '</span>' : '') +
       '</p><div class="acts"><button class="btn fill" data-qstart>' + A.svg('play') + (q ? 'Play again' : 'Start') + '</button></div></div>';
     var s = q.list[q.n], done = q.pick !== null;
     return A.topBack('Guess the song') + '<p class="pad sub" style="margin:0 0 6px">Song ' + (q.n + 1) + ' of ' + q.list.length + ', ' + q.score + ' right</p><h1 class="big mid pad" style="padding-bottom:22px">' + (done ? (q.opts[q.pick] === s ? 'Yep.' : 'Nope.') : 'What is it?') + '</h1><div class="opts">' +
@@ -100,7 +100,7 @@
     else if ('qstart' in a) begin();
     else if (a.qpick) { q.pick = +a.qpick; if (q.opts[q.pick] === q.list[q.n]) q.score++; A.render(true); }
     else if ('qagain' in a) { A.stopMusic(); sound.currentTime = 0; sound.play(); }
-    else if ('qnext' in a) { if (++q.n < q.list.length) ask(); else { q.done = true; if (q.score > (A.store('quiz') || 0)) A.store('quiz', q.score); A.render(); } }
+    else if ('qnext' in a) { if (++q.n < q.list.length) ask(); else { q.done = true; if (q.score > (A.store('quiz') || 0)) A.store('quiz', q.score); A.render(); if (A.quizDone) A.quizDone(q); } }
     else return false;
     return true;
   };

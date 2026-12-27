@@ -5,7 +5,7 @@
   var I = {
     play: 'M5 3v18l16-9z', pause: 'M5 3h5v18H5zM14 3h5v18h-5z', next: 'M4 3v18l12-9zM17 3h3v18h-3z', back: 'M15 3l3 3-6 6 6 6-3 3-9-9z',
     disc: 'M12 2a10 10 0 100 20 10 10 0 000-20zm0 7a3 3 0 110 6 3 3 0 010-6z', wave: 'M2 10h2v4H2zM6 6h2v12H6zM10 2h2v20h-2zM14 7h2v10h-2zM18 4h2v16h-2z',
-    beat: 'M3 4h18v16H3zM10 8v8l6-4z', more: 'M3 4h18v3H3zM3 10.5h18v3H3zM3 17h18v3H3z', drop: 'M13 2L4 14h6l-1 8 9-12h-6z', chat: 'M2 3h20v14H11l-6 5v-5H2z', heart: 'M12 21L3 12a5.5 5.5 0 119-6 5.5 5.5 0 119 6z', dots: 'M3 10h4v4H3zM10 10h4v4h-4zM17 10h4v4h-4z', lock: 'M6 10V7a6 6 0 1112 0v3h2v12H4V10zm3 0h6V7a3 3 0 10-6 0z', link: 'M4 4h7v3H7v10h10v-4h3v7H4zM13 4h7v7h-3V9l-6 6-2-2 6-6h-2z'
+    beat: 'M3 4h18v16H3zM10 8v8l6-4z', more: 'M3 4h18v3H3zM3 10.5h18v3H3zM3 17h18v3H3z', drop: 'M13 2L4 14h6l-1 8 9-12h-6z', chat: 'M2 3h20v14H11l-6 5v-5H2z', heart: 'M12 21L3 12a5.5 5.5 0 119-6 5.5 5.5 0 119 6z', dots: 'M3 10h4v4H3zM10 10h4v4h-4zM17 10h4v4h-4z', coin: 'M12 2a10 10 0 100 20 10 10 0 000-20zM8.2 9.6a3.8 3.8 0 117 2L11.6 15H16v2.4H8v-2.2l5-4.6a1.4 1.4 0 10-2.4-1z', lock: 'M6 10V7a6 6 0 1112 0v3h2v12H4V10zm3 0h6V7a3 3 0 10-6 0z', link: 'M4 4h7v3H7v10h10v-4h3v7H4zM13 4h7v7h-3V9l-6 6-2-2 6-6h-2z'
   };
   function svg(n) { return '<svg viewBox="0 0 24 24" fill-rule="evenodd" aria-hidden="true"><path d="' + I[n] + '"/></svg>'; }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
@@ -181,7 +181,7 @@
       (inApp ? '<button class="row" role="switch" data-notify aria-checked="' + on + '"><span class="t"><b>Notify me about new ' + (App.online ? 'drops and releases' : 'releases') + '</b><i>Checks a few times a day</i></span><span class="tog"></span></button>' : '') +
       (inApp || standalone() ? '' : /Android/.test(navigator.userAgent) ? row('Get the Android app', 'Adds notifications and wallpapers', 'data-url="' + D.site + '"', 'link') : row(IOS ? 'Add to your Home Screen' : 'Install on this computer', 'Opens in its own window, like an app', 'data-go="more:install"')) + '</div></div></section>' +
       '<h2>For fans</h2><div class="cols">' + row('Beats', 'Type beats and remixes from YouTube', 'data-go="more:beats"') + row('Wallpapers', 'Any cover, for your phone or computer', 'data-go="more:wall"') +
-      row('Guess the song', 'Ten previews, four choices each', 'data-go="more:quiz"') + row('Who\'s on the records', 'Everyone he\'s made songs with', 'data-go="more:crew"') + '</div>' +
+      row('Guess the song', App.online ? 'Ten previews. Right answers earn TemptedCoin' : 'Ten previews, four choices each', 'data-go="more:quiz"') + row('Who\'s on the records', 'Everyone he\'s made songs with', 'data-go="more:crew"') + '</div>' +
       '<h2>Follow</h2><div class="cols">' + D.links.map(function (l) { return row(l[0], '', 'data-url="' + l[1] + '"', 'link'); }).join('') +
       row('Business inquiries', D.email, 'data-url="mailto:' + D.email + '"', 'link') + row('Share tempted2die', '', 'data-share') + '</div>' +
       '<p class="note" style="padding-top:22px">Previews are 30 seconds long and come from Apple Music. The SoundCloud player follows SoundCloud\'s privacy policy.' + (App.online ? ' Accounts store your email, username and what you post. You can delete all of it from your account page.' : '') + '</p>';
