@@ -27,7 +27,7 @@
   // Shared with fans.js and community.js
   var App = window.App = { pages: {}, $: $, D: D, esc: esc, svg: svg, toast: toast, native: native, open: open, store: store, inApp: inApp, noFeat: noFeat, key: key, img: img, row: row, lum: lum,
     theme: function (h) { shown = null; theme(h); }, topBack: topBack, colorOf: colorOf, goLive: goLive, stopMusic: function () { audio.pause(); },
-    go: function (t, i, f) { go(t, i, f); }, back: function () { return back(); }, render: function (k) { render(k); }, view: function () { return view; }, tabs: function (t) { TABS = t; }, V: null,
+    go: function (t, i, f) { go(t, i, f); }, back: function () { return back(); }, swap: function (t, i) { swap(t, i); }, render: function (k) { render(k); }, view: function () { return view; }, tabs: function (t) { TABS = t; }, V: null,
     releases: function () { return releases; }, isLive: function () { return live; } };
 
   // ---- catalogue ----
@@ -97,11 +97,12 @@
       store('colors', auto); if (shown === r) theme(colorOf(r));
     } catch (e) { }
   }
-  // Cover dissolves into the page colour as real halftone dots.
+  // Cover dissolves into the page colour as real halftone dots: downwards on phones, sideways on computers.
   function halftone() {
     var c = $('.hero canvas'); if (!c) return;
     var w = c.clientWidth, h = c.clientHeight, q = Math.min(3, window.devicePixelRatio || 1); c.width = w * q; c.height = h * q;
     var x = c.getContext('2d'), s = 9, from = h * .52; x.scale(q, q); x.fillStyle = flood; x.beginPath();
+    if (matchMedia('(min-width:900px)').matches) { x.rotate(-Math.PI / 2); x.translate(-h, 0); var o = w; w = h; h = o; from = h * .6; }
     for (var y = from, row = 0; y < h + s; y += s / 2, row++) {
       var t = Math.min(1, (y - from) / (h - from - 14)), rad = t * t * s * .78 + t * 1.1;
       for (var px = row % 2 ? s / 2 : 0; px < w + s; px += s) { x.moveTo(px + rad, y); x.arc(px, y, rad, 0, 7); }
@@ -115,7 +116,7 @@
   function heroHTML(src, alt) { return '<div class="hero"><img' + (/^https:/.test(src) ? ' crossorigin="anonymous"' : '') + ' src="' + esc(src) + '" alt="' + esc(alt) + '"><canvas aria-hidden="true"></canvas></div>'; }
   function releaseHTML(r) {
     var t = noFeat(r.title), n = t.length, others = r.artist === 'tempted2die' ? '' : r.artist;
-    return heroHTML(r.art, r.title + ' cover art') + '<div class="head"><h1 class="big' + (n > 22 ? ' small' : n > 12 ? ' mid' : '') + '" aria-label="' + esc(t) + '">' + esc(big(t)) + '</h1>' +
+    return '<section class="rel">' + heroHTML(r.art, r.title + ' cover art') + '<div class="info"><div class="head"><h1 class="big' + (n > 22 ? ' small' : n > 12 ? ' mid' : '') + '" aria-label="' + esc(t) + '">' + esc(big(t)) + '</h1>' +
       '<p class="sub">' + (others ? esc(others) + '<br>' : '') + kind(r) + ', ' + date(r.date) + '</p>' +
       '<div class="acts"><button class="btn fill" data-playall="' + r.id + '">' + svg('play') + (r.tracks.length > 1 ? 'Play previews' : 'Play preview') + '</button>' +
       '<button class="btn" data-spotify="' + r.id + '">Spotify</button><button class="btn" data-url="https://music.apple.com/us/album/' + r.id + '">Apple Music</button></div></div>' +
@@ -124,20 +125,20 @@
         var f = full[key(t.title)], on = now && now.r.id === r.id && now.i === i;
         return '<div class="row' + (on ? ' on' : '') + '" data-tr="' + r.id + ':' + i + '"><button class="go" data-play="' + r.id + ':' + i + '" aria-label="Play preview of ' + esc(t.title) + '"><span class="n">' + (on ? svg(audio.paused ? 'play' : 'pause') : t.no) + '</span><span class="t"><b>' + esc(t.title) + '</b></span></button>' +
           (f ? '<button class="full" data-full="' + f + '">Full song</button>' : '') + '<span class="d">' + len(t.ms) + '</span></div>';
-      }).join('') + '</div>';
+      }).join('') + '</div></div></section>';
   }
   function year(r) { return r.date.slice(0, 4); }
   function music() {
     var own = releases.filter(function (r) { return r.own; }), feat = releases.filter(function (r) { return !r.own; });
     var r = view.id ? find(view.id) : own[0]; shown = r; theme(colorOf(r));
-    var h = view.id ? '<div class="top"><button data-back>' + svg('back') + 'All releases</button></div>' : '<div class="top"><span class="mark">tempted2die</span></div>';
+    var h = view.id ? '<div class="top"><button data-back>' + svg('back') + 'All releases</button></div>' : '<div class="top home"><span class="mark">tempted2die</span></div>';
     h += releaseHTML(r);
     if (view.id) return h;
     return h + '<h2>Releases</h2><div class="grid">' + own.slice(1).map(function (r) {
       return '<button class="cov" data-rel="' + r.id + '"><img loading="lazy" src="' + esc(r.art) + '" alt=""><b>' + esc(noFeat(r.title)) + '</b><i>' + kind(r) + ', ' + year(r) + '</i></button>';
-    }).join('') + '</div><h2>Featured on</h2>' + feat.map(function (r) {
+    }).join('') + '</div><h2>Featured on</h2><div class="cols">' + feat.map(function (r) {
       return '<button class="row" data-rel="' + r.id + '"><img loading="lazy" src="' + esc(r.art) + '" alt=""><span class="t"><b>' + esc(noFeat(r.title)) + '</b><i>' + esc(r.artist) + ', ' + year(r) + '</i></span></button>';
-    }).join('');
+    }).join('') + '</div>';
   }
   function scSplit(t) { var m = t.match(/^(.*?) \((prod\. .*|feat\. .*)\)$/i); return m ? [m[1], m[2]] : [t, '']; }
   function scSrc(path, play) { return 'https://w.soundcloud.com/player/?url=' + encodeURIComponent('https://soundcloud.com/tempted2diee' + (path ? '/' + path : '')) + '&color=%23000000&auto_play=' + !!play + '&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false&visual=false'; }
@@ -167,27 +168,32 @@
   function beats() {
     shown = null; theme('#ea6a24'); goVideos();
     return '<div class="top"><button data-back>' + svg('back') + '<span class="mark">Beats</span></button><button data-url="https://www.youtube.com/@tempted2die?sub_confirmation=1">Subscribe</button></div>' +
-      '<p class="note" style="padding-bottom:20px">Beats and remixes from the YouTube channel. Using one? Put “(prod. tempted2die)” in your title.</p>' +
+      '<p class="note" style="padding-bottom:20px">Beats and remixes from the YouTube channel. Using one? Put “(prod. tempted2die)” in your title.</p><div class="vids">' +
       videos.map(function (v) {
         return '<button class="vid" data-url="https://www.youtube.com/watch?v=' + v[0] + '"><div><img loading="lazy" alt="" src="' + esc(img('https://i.ytimg.com/vi/' + v[0] + '/hqdefault.jpg')) + '">' + (v[2] ? '<span>' + v[2] + '</span>' : '') + '</div><b>' + esc(v[1].replace(/ \(prod\. tempted2die\)/i, '')) + '</b></button>';
-      }).join('');
+      }).join('') + '</div>';
   }
   function row(title, sub, attr, icon) { return '<button class="row" ' + attr + '><span class="t"><b>' + esc(title) + '</b>' + (sub ? '<i>' + esc(sub) + '</i>' : '') + '</span>' + (icon ? svg(icon) : '') + '</button>'; }
   function more() {
     shown = null; theme('#000000'); var on = native('notify-state') === '1';
-    return heroHTML('portrait.jpg', 'Portrait of tempted2die') + '<div class="head"><h1 class="big mid">tempted2die</h1><p class="sub">' + esc(D.bio) + '</p></div><div class="list" style="margin-top:28px">' +
+    return '<section class="rel">' + heroHTML('portrait.jpg', 'Portrait of tempted2die') + '<div class="info"><div class="head"><h1 class="big mid">tempted2die</h1><p class="sub">' + esc(D.bio) + '</p></div><div class="list" style="margin-top:28px">' +
       (App.accountRow ? App.accountRow() : '') +
-      (inApp ? '<button class="row" role="switch" data-notify aria-checked="' + on + '"><span class="t"><b>Notify me about new ' + (App.online ? 'drops and releases' : 'releases') + '</b><i>Checks a few times a day</i></span><span class="tog"></span></button>' : '') + '</div>' +
-      (!inApp && !standalone() ? row('Add to your Home Screen', 'Opens full screen, like an app', 'data-go="more:install"') : '') +
-      '<h2>For fans</h2>' + row('Beats', 'Type beats and remixes from YouTube', 'data-go="more:beats"') + row('Wallpapers', 'Any cover, made to fit your phone', 'data-go="more:wall"') +
-      row('Guess the song', 'Ten previews, four choices each', 'data-go="more:quiz"') + row('Who\'s on the records', 'Everyone he\'s made songs with', 'data-go="more:crew"') +
-      '<h2>Follow</h2>' + D.links.map(function (l) { return row(l[0], '', 'data-url="' + l[1] + '"', 'link'); }).join('') +
-      row('Business inquiries', D.email, 'data-url="mailto:' + D.email + '"', 'link') + row('Share tempted2die', '', 'data-share') +
+      (inApp ? '<button class="row" role="switch" data-notify aria-checked="' + on + '"><span class="t"><b>Notify me about new ' + (App.online ? 'drops and releases' : 'releases') + '</b><i>Checks a few times a day</i></span><span class="tog"></span></button>' : '') +
+      (inApp || standalone() ? '' : /Android/.test(navigator.userAgent) ? row('Get the Android app', 'Adds notifications and wallpapers', 'data-url="' + D.site + '"', 'link') : row(IOS ? 'Add to your Home Screen' : 'Install on this computer', 'Opens in its own window, like an app', 'data-go="more:install"')) + '</div></div></section>' +
+      '<h2>For fans</h2><div class="cols">' + row('Beats', 'Type beats and remixes from YouTube', 'data-go="more:beats"') + row('Wallpapers', 'Any cover, for your phone or computer', 'data-go="more:wall"') +
+      row('Guess the song', 'Ten previews, four choices each', 'data-go="more:quiz"') + row('Who\'s on the records', 'Everyone he\'s made songs with', 'data-go="more:crew"') + '</div>' +
+      '<h2>Follow</h2><div class="cols">' + D.links.map(function (l) { return row(l[0], '', 'data-url="' + l[1] + '"', 'link'); }).join('') +
+      row('Business inquiries', D.email, 'data-url="mailto:' + D.email + '"', 'link') + row('Share tempted2die', '', 'data-share') + '</div>' +
       '<p class="note" style="padding-top:22px">Previews are 30 seconds long and come from Apple Music. The SoundCloud player follows SoundCloud\'s privacy policy.' + (App.online ? ' Accounts store your email, username and what you post. You can delete all of it from your account page.' : '') + '</p>';
   }
   function standalone() { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; }
+  var IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1), installer = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installer = e; if (view.id === 'install') render(true); });
+  window.addEventListener('appinstalled', function () { installer = null; toast('Installed. Open it like any other app.'); });
   function installPage() {
     theme('#4a55d6');
+    if (!IOS) return topBack() + '<h1 class="big mid pad" style="padding-bottom:18px">Install on this computer</h1><p class="pad sub" style="margin-top:0">It gets its own window and icon. Nothing else is added to your computer, and you can remove it like any other app.</p>' +
+      (installer ? '<div class="acts pad"><button class="btn fill" data-install>Install</button></div>' : '<div class="reply" style="margin-top:22px;padding-top:14px"><b style="font-size:18px">Chrome or Edge</b><p style="margin-top:4px">Click the install icon at the right end of the address bar, or open the browser menu and look for “Install”.</p></div><div class="reply" style="padding-top:14px"><b style="font-size:18px">Safari on a Mac</b><p style="margin-top:4px">Choose File, then “Add to Dock”.</p></div><div class="reply" style="padding-top:14px"><b style="font-size:18px">Any other browser</b><p style="margin-top:4px">Bookmark this page. Everything works right here in the tab.</p></div>');
     return topBack() + '<h1 class="big mid pad" style="padding-bottom:18px">Add it to your Home Screen</h1>' + [
       ['Open this page in Safari', 'On an iPhone, links from other apps can open in a mini browser that can\'t do this.'],
       ['Tap Share', 'The square with an arrow pointing up. On newer iPhones it may be behind the three dots.'],
@@ -202,20 +208,38 @@
   function render(keep) {
     var y = keep ? window.scrollY : 0;
     if (App.leave) { App.leave(); App.leave = null; }
-    $('#app').innerHTML = V[view.tab](view.id);
+    $('#app').innerHTML = V[view.tab](view.id); $('#app').dataset.v = view.tab + (view.id && view.tab !== 'music' ? '-page' : '');
     var nav = $('#nav'); nav.style.gridTemplateColumns = 'repeat(' + TABS.length + ',1fr)';
     nav.innerHTML = TABS.map(function (n) { return '<button data-tab="' + n[0] + '"' + (n[0] === view.tab ? ' aria-current="page"' : '') + '>' + svg(n[2]) + n[1] + '</button>'; }).join('');
     halftone(); mini(); window.scrollTo(0, y);
     if (App.after) { var f = App.after; App.after = null; f(); }
     if (shown) { var im = $('.hero img'), r = shown; if (im.complete) learn(r, im); else im.onload = function () { learn(r, im); }; }
   }
+  // Android keeps its own back stack. In a browser, the browser's back button does that job.
+  function state(y) { return { tab: view.tab, id: view.id, y: y || 0 }; }
+  function hash() { return '#' + view.tab + (view.id ? '/' + view.id : ''); }
   function go(tab, id, fresh) {
-    if (fresh) stack = tab === 'music' ? [] : [{ tab: 'music', id: null, y: 0 }]; else stack.push({ tab: view.tab, id: view.id, y: window.scrollY });
-    view = { tab: tab, id: id || null }; render();
+    if (inApp) { if (fresh) stack = tab === 'music' ? [] : [{ tab: 'music', id: null, y: 0 }]; else stack.push(state(window.scrollY)); }
+    else history.replaceState(Object.assign({}, history.state, state(window.scrollY)), '', hash());
+    view = { tab: tab, id: id || null };
+    if (!inApp) history.pushState(Object.assign(state(), { in: true }), '', hash());
+    render();
   }
+  function swap(tab, id) { view = { tab: tab, id: id || null }; if (!inApp) history.replaceState(Object.assign({}, history.state, state()), '', hash()); render(); }
   function back() {
+    if (!inApp) { if (history.state && history.state.in) history.back(); else swap(view.tab, null); return true; }
     var p = stack.pop(); if (!p) { if (view.id) p = { tab: view.tab, id: null, y: 0 }; else return false; }
     view = { tab: p.tab, id: p.id }; App.wantY = p.y; render(); window.scrollTo(0, p.y); return true;
+  }
+  function address() {
+    var m = location.hash.match(/^#([a-z]+)(?:\/([a-z0-9]+))?$/i), id = m && m[2] || null; if (!m || !TABS.some(function (t) { return t[0] === m[1]; })) return { tab: 'music', id: null };
+    if (m[1] === 'music') { id = +id || null; if (id && !find(id)) id = null; }
+    return { tab: m[1], id: id };
+  }
+  if (!inApp) {
+    history.scrollRestoration = 'manual';
+    window.addEventListener('popstate', function (e) { if (App.closeSheet) App.closeSheet(); var p = e.state || address(); view = { tab: p.tab, id: p.id }; App.wantY = p.y; render(); window.scrollTo(0, p.y || 0); });
+    document.addEventListener('keydown', function (e) { if (e.key === ' ' && e.target === document.body && now) { e.preventDefault(); if (audio.paused) start(); else audio.pause(); } });
   }
 
   // ---- previews ----
@@ -272,6 +296,7 @@
     else if (a.spotify) { var id = +a.spotify, sp = D.spotifyAlbums[id]; open(sp ? 'https://open.spotify.com/album/' + sp : 'https://open.spotify.com/search/' + encodeURIComponent('tempted2die ' + noFeat(find(id).title))); }
     else if (a.url) open(a.url);
     else if ('notify' in a) { var want = b.getAttribute('aria-checked') !== 'true'; native('notify', want ? 1 : 0); b.setAttribute('aria-checked', want); }
+    else if ('install' in a) { if (installer) { installer.prompt(); installer = null; } }
     else if ('share' in a) { if (inApp) native('share', 'tempted2die: ' + D.site); else if (navigator.share) navigator.share({ title: 'tempted2die', url: D.site }).catch(function () { }); else open(D.site); }
     else if (b.id === 'mp') { if (audio.paused) start(); else audio.pause(); }
     else if (b.id === 'mn') next();
@@ -286,5 +311,5 @@
     if (now && now.r.drop === id && audio.src) { if (audio.paused) start(); else audio.pause(); return; }
     now = { r: { id: 'drop', drop: id, title: title, art: 'portrait.jpg', tracks: [{ title: title, preview: url }] }, i: 0 }; audio.src = url; start(); mini();
   };
-  App.start = function () { render(); goLive(); };
+  App.start = function () { if (!inApp) { view = address(); history.replaceState(Object.assign(state(), { in: !!(history.state && history.state.in) }), '', location.hash || location.pathname); } render(); goLive(); };
 })();

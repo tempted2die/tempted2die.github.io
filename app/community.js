@@ -178,7 +178,7 @@
     },
     name: function (f) { if (!f.agree) throw new Error('Tick the box to agree to the rules first.'); return rpc('create_profile', { name: f.name.trim(), agreed: true }).then(function (m) { setMe(m); A.go('drops', null, true); }); },
     claim: function (f) { return rpc('claim_owner', { code: f.code }).then(function (m) { setMe(m); A.toast('This is the owner account now.'); A.render(); }); },
-    thread: function (f) { return rpc('new_thread', { cat: f.cat, title: f.title, body: f.body }).then(function (id) { A.back(); A.go('forum', String(id)); }); },
+    thread: function (f) { return rpc('new_thread', { cat: f.cat, title: f.title, body: f.body }).then(function (id) { A.swap('forum', String(id)); }); },
     reply: function (f, el) { return rpc('new_reply', { tid: +el.dataset.id, body: f.body }).then(function () { A.render(true); }); },
     drop: function (f, el, say) {
       var link = f.link.trim(); if (link && !/^https:\/\//.test(link)) throw new Error('Links need to start with https://');
@@ -233,7 +233,7 @@
     else if (a.cat) { cat = a.cat; A.render(); }
     else if ('newthread' in a) { if (!needLogin()) A.go('forum', 'new'); }
     else if ('older' in a) { var n = document.querySelectorAll('#slot .row').length; b.disabled = true; rpc('list_threads', { cat: cat, skip: n }).then(function (l) { b.parentNode.outerHTML = rows(l); }).catch(function (e) { b.disabled = false; fail(e); }); }
-    else if (a.swap) { A.back(); A.go('more', a.swap); }
+    else if (a.swap) A.swap('more', a.swap);
     else if (a.like) { if (!needLogin()) rpc('toggle_like', { tid: +a.like }).then(function (on) { var t = items[a.like]; t.likes += on ? 1 : -1; t.liked = on; b.outerHTML = likeBtn(t); }).catch(fail); }
     else if (a.dropplay) { var t = items[a.dropplay]; if (t.url[t.audio]) A.playDrop(t.id, t.title, t.url[t.audio]); else A.toast('That song didn\'t load. Open Drops again.'); }
     else if (a.unblock) rpc('set_block', { name: a.unblock, on_: false }).then(done('Unblocked.')).catch(fail);

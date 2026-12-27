@@ -14,21 +14,28 @@
       for (var px = row % 2 ? s / 2 : 0; px < w + s; px += s) { x.moveTo(px + rad, y); x.arc(px, y, rad, 0, 7); }
     }
   }
+  var pc = !A.inApp && matchMedia('(min-width:900px)').matches;
   function draw(r) {
-    var c = $('#wall'), W = 1080, H = 2340, x = c.getContext('2d'), flood = A.colorOf(r), top = 560;
+    var c = $('#wall'), W = c.width, H = c.height, x = c.getContext('2d'), flood = A.colorOf(r), top = 560;
     return Promise.all([load(r.art), document.fonts.load('200px Jacquard')]).then(function (q) {
-      x.fillStyle = flood; x.fillRect(0, 0, W, H); x.imageSmoothingQuality = 'high'; x.drawImage(q[0], 0, top, W, W);
+      x.fillStyle = flood; x.fillRect(0, 0, W, H); x.imageSmoothingQuality = 'high'; x.textAlign = 'center';
+      var ink = getComputedStyle(document.documentElement).getPropertyValue('--ink');
+      if (pc) {
+        x.drawImage(q[0], W - H, 0, H, H); x.save(); x.translate(W - H, H); x.rotate(-Math.PI / 2); x.beginPath(); dots(x, H, 0, 620, true); x.fill(); x.fillRect(0, -40, H, 40); x.restore();
+        x.fillStyle = ink; x.font = '230px Jacquard'; x.fillText('tempted2die', (W - H) / 2 + 60, H / 2 + 60); return;
+      }
+      x.drawImage(q[0], 0, top, W, W);
       x.beginPath(); dots(x, W, top, top + 300, true); dots(x, W, top + W - 380, top + W, false); x.fill();
       x.fillRect(0, top - 40, W, 40); x.fillRect(0, top + W, W, 60);
-      x.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--ink'); x.textAlign = 'center'; x.font = '200px Jacquard'; x.fillText('tempted2die', W / 2, top + W + 190);
+      x.fillStyle = ink; x.font = '200px Jacquard'; x.fillText('tempted2die', W / 2, top + W + 190);
     });
   }
   A.pages.wall = function () {
     var list = own(), r = list.filter(function (r) { return r.id === wid; })[0] || list[0]; wid = r.id; A.theme(A.colorOf(r));
     A.after = function () { draw(r).catch(function () { A.toast('That cover didn\'t load. Pick another one.'); }); var p = $('.strip [aria-pressed=true]'); if (p) p.parentNode.scrollLeft = p.offsetLeft - 120; };
-    return A.topBack('Wallpapers') + '<canvas class="wall" id="wall" width="1080" height="2340" role="img" aria-label="Wallpaper made from the ' + esc(r.title) + ' cover"></canvas><div class="strip">' + list.map(function (q) {
+    return A.topBack('Wallpapers') + (A.inApp ? '' : '<div class="chips"><button data-shape="0" aria-pressed="' + !pc + '">Phone</button><button data-shape="1" aria-pressed="' + pc + '">Computer</button></div>') + '<canvas class="wall' + (pc ? ' pc' : '') + '" id="wall" width="' + (pc ? 2560 : 1080) + '" height="' + (pc ? 1440 : 2340) + '" role="img" aria-label="Wallpaper made from the ' + esc(r.title) + ' cover"></canvas><div class="strip">' + list.map(function (q) {
       return '<button data-wall="' + q.id + '" aria-pressed="' + (q === r) + '" aria-label="' + esc(q.title) + '"><img src="' + esc(q.art) + '" alt=""></button>';
-    }).join('') + '</div><div class="acts pad" style="margin-top:0">' + (A.inApp ? '<button class="btn fill" data-wset>Set as wallpaper</button>' : '') + '<button class="btn" data-wsave>Save to photos</button></div>';
+    }).join('') + '</div><div class="acts pad" style="margin-top:0">' + (A.inApp ? '<button class="btn fill" data-wset>Set as wallpaper</button>' : '') + '<button class="btn" data-wsave>' + (A.inApp || navigator.maxTouchPoints > 0 ? 'Save to photos' : 'Download') + '</button></div>';
   };
 
   // ---- guess the song ----
@@ -78,7 +85,8 @@
   };
 
   A.fanClick = function (b, a) {
-    if (a.wall) { wid = +a.wall; A.render(true); }
+    if (a.shape) { pc = a.shape === '1'; A.render(true); }
+    else if (a.wall) { wid = +a.wall; A.render(true); }
     else if ('wset' in a || 'wsave' in a) {
       var c = $('#wall'), url; try { url = c.toDataURL('image/jpeg', .92); } catch (e) { A.toast('That cover can\'t be saved right now.'); return true; }
       if (A.inApp) A.toast(A.native('wset' in a ? 'wall-set' : 'wall-save', url.split(',')[1]) || 'That didn\'t work on this phone.');
@@ -86,7 +94,7 @@
         // iPhone: the share sheet has "Save Image". Computers just download it.
         var bin = atob(url.split(',')[1]), u8 = new Uint8Array(bin.length), n; for (n = 0; n < bin.length; n++) u8[n] = bin.charCodeAt(n);
         var file = new File([u8], 'tempted2die-wallpaper.jpg', { type: 'image/jpeg' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(function () { }); return true; }
+        if (navigator.maxTouchPoints > 0 && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(function () { }); return true; }
         var l = document.createElement('a'); l.href = url; l.download = 'tempted2die-wallpaper.jpg'; l.click(); }
     }
     else if ('qstart' in a) begin();
