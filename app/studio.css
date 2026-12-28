@@ -52,3 +52,4 @@ body:has(#studio){--side:0px}#app[data-v=play-page]:has(#studio){max-width:none;
 @media(min-width:900px) and (max-width:1329px){.sbar{gap:6px}.mbb{padding:0 6px}#spat{width:104px}#shint{display:none}.last{flex:0}}
 @media(min-width:900px) and (max-width:1060px){.sbar{flex-wrap:wrap}}
 body:has(#studio){padding-bottom:0!important}body:has(#studio) nav,body:has(#studio) #dock{display:none!important}#app:has(#studio){padding:0!important;margin-bottom:0}
+#studio .miss,#studio .told{margin:0;padding:4px 10px 12px 28px;line-height:1.45;max-width:64ch}.miss li{margin-bottom:4px}.miss b{margin-right:8px}.told li{margin-bottom:7px}
