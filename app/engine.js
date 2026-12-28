@@ -7,7 +7,7 @@
   function db(v) { return Math.pow(10, v / 20); }
   E.hz = hz; E.NOTE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   E.SCALES = { minor: ['Minor', [0, 2, 3, 5, 7, 8, 10]], harm: ['Harmonic minor', [0, 2, 3, 5, 7, 8, 11]], phryg: ['Phrygian', [0, 1, 3, 5, 7, 8, 10]], major: ['Major', [0, 2, 4, 5, 7, 9, 11]], dorian: ['Dorian', [0, 2, 3, 5, 7, 9, 10]], pent: ['Minor pentatonic', [0, 3, 5, 7, 10]], blues: ['Blues', [0, 3, 5, 6, 7, 10]], chrom: ['Every note', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]] };
-  E.VOX = ['Main 1', 'Main 2', 'Main 3', 'Adlib 1', 'Adlib 2']; E.LETTER = 'ABCDEFGHIJKL';
+  E.VOX = ['Main 1', 'Main 2', 'Main 3', 'Adlib 1', 'Adlib 2']; E.TRACKS = 6;
   E.DIV = [[1, '1/16'], [2, '1/8'], [3, '1/8 dotted'], [4, '1/4'], [6, '1/4 dotted'], [8, '1/2'], [16, '1 bar'], [32, '2 bars']];
 
   // ================= starting points =================
@@ -61,33 +61,9 @@
   function zero(n) { var s = ''; while (s.length < n) s += '0'; return s; }
   E.pattern = function (n, bars, syns) { var d = [], i, t = []; for (i = 0; i < 8; i++) d.push(zero(bars * 16)); for (i = 0; i < syns; i++) t.push([]); return { n: n, bars: bars, d: d, t: t }; };
   E.blank = function () {
-    return { v: 1, id: E.uid(), name: 'New song', bpm: 150, swing: 0, key: 5, scale: 'minor', master: { vol: .85, lo: 0, hi: 0, glue: .3, loud: .3, room: 1.8 }, kit: E.KITS.Ghosttown(), drum: { vol: .85, pan: 0, fx: fx({}) }, synths: [E.SYNTHS['808'](), E.SYNTHS['Ghost bell']()], pats: [E.pattern('A', 1, 2)], song: [{ p: 0, m: [] }],
+    return { v: 1, id: E.uid(), name: 'New song', bpm: 140, swing: 0, key: 5, scale: 'minor', master: { vol: .85, lo: 0, hi: 0, glue: .3, loud: .3, room: 1.8 }, kit: E.KITS.Ghosttown(), drum: { vol: .85, pan: 0, fx: fx({}) }, synths: [E.SYNTHS['808'](), E.SYNTHS['Ghost bell']()], pats: [E.pattern('Pattern 1', 1, 2)], arr: [],
       vox: [vox('Main 1'), vox('Main 2', {}, { pan: -.35, vol: .6 }), vox('Main 3', {}, { pan: .35, vol: .6 }), vox('Adlib 1', { hp: 200, dbl: .6, del: .25, rev: .25 }, { pan: -.5, vol: .5 }), vox('Adlib 2', { hp: 200, dbl: .6, del: .25, rev: .25 }, { pan: .5, vol: .5 })] };
   };
-  function N(s) { return s.split(' ').map(function (q) { var p = q.split(','); return [+p[0], +p[1], +p[2], .9]; }); }
-  function P(n, bars, d, t) { var p = E.pattern(n, bars, t.length); Object.keys(d).forEach(function (k) { var s = d[k]; while (s.length < bars * 16) s += s; p.d[k] = s.slice(0, bars * 16); }); p.t = t.map(function (q) { return q ? N(q) : []; }); return p; }
-  E.STARTS = {
-    'Blank': E.blank,
-    'Trap metal': function () {
-      var p = E.blank(); p.name = 'Trap metal'; p.bpm = 152; p.key = 5; p.scale = 'phryg'; p.synths = [E.SYNTHS['808'](), E.SYNTHS['Scream lead'](), E.SYNTHS['Ghost bell'](), E.SYNTHS['Dead choir']()];
-      var b8 = '0,3,29 3,3,29 8,2,30 11,4,29 16,3,29 19,3,29 24,2,32 27,2,30 30,2,29', bell = '0,2,65 3,2,68 6,2,66 10,2,65 14,2,61 16,2,65 19,2,68 22,2,72 26,4,70', lead = '0,2,53 2,1,53 3,3,54 8,2,53 11,2,56 14,2,54 16,2,53 18,1,53 19,3,54 24,2,58 27,5,56', ch = '0,16,53 0,16,56 0,16,60 16,16,54 16,16,58 16,16,61';
-      p.pats = [P('Intro', 2, { 4: '1000000010000000', 7: '10000000000000000000000000000000' }, ['', '', bell, ch]), P('Verse', 2, { 0: '1001000000110000', 2: '0000000010000000', 4: '1010101010133010', 5: '0000000000000010' }, [b8, '', bell, '']), P('Hook', 2, { 0: '1001000010110010', 2: '0000100000001000', 3: '0000100000001000', 4: '1111113111114111', 7: '10000000000000000000000000000000' }, [b8, lead, bell, ch])];
-      p.song = [{ p: 0, m: [] }, { p: 0, m: [] }, { p: 1, m: [] }, { p: 1, m: [] }, { p: 1, m: [] }, { p: 1, m: [] }, { p: 2, m: [] }, { p: 2, m: [] }, { p: 2, m: [] }, { p: 2, m: [] }, { p: 1, m: ['d'] }, { p: 1, m: [] }, { p: 2, m: [] }, { p: 2, m: [] }, { p: 0, m: ['d'] }]; return p;
-    },
-    'Slow and sad': function () {
-      var p = E.blank(); p.name = 'Slow and sad'; p.bpm = 128; p.key = 9; p.scale = 'minor'; p.kit = E.KITS.Tape(); p.swing = .15; p.synths = [E.SYNTHS['808'](), E.SYNTHS['Broken keys'](), E.SYNTHS['Fog pad']()];
-      var k = '0,8,57 0,8,60 0,8,64 8,8,64 16,8,53 16,8,57 16,8,60 24,8,60 32,8,48 32,8,55 32,8,64 40,8,62 48,8,55 48,8,59 48,8,62 56,8,59', b = '0,10,33 16,10,29 32,10,36 48,10,31', f = '0,16,57 0,16,64 16,16,53 16,16,60 32,16,55 32,16,60 48,16,55 48,16,62';
-      p.pats = [P('Intro', 4, {}, ['', k, f]), P('Verse', 4, { 0: '1000000000100000', 2: '0000000010000000', 4: '1020102010201023' }, [b, k, '']), P('Hook', 4, { 0: '1000001000100000', 2: '0000000010000000', 3: '0000000010000001', 4: '1121112011211133', 7: '1000000000000000' + zero(48) }, [b, k, f])];
-      p.song = [0, 1, 1, 2, 2, 1, 2, 0].map(function (i) { return { p: i, m: [] }; }); return p;
-    },
-    'Punk': function () {
-      var p = E.blank(); p.name = 'Punk'; p.bpm = 176; p.key = 4; p.kit = E.KITS['Metal room'](); p.synths = [E.SYNTHS['Dirt bass'](), E.SYNTHS['Power guitar']()];
-      function r(l, up) { return l.map(function (n, i) { var s = []; for (var j = 0; j < 8; j++) s.push((i * 16 + j * 2) + ',2,' + (n + up)); return s.join(' '); }).join(' '); }
-      p.pats = [P('Verse', 4, { 0: '1000001010000010', 2: '0000100000001000', 4: '1010101010101010' }, [r([40, 40, 43, 45], 0), r([40, 40, 43, 45], 12)]), P('Chorus', 4, { 0: '1010001010100010', 2: '0000100000001000', 5: '1000100010001000', 7: '1000000000000000' + zero(48) }, [r([40, 48, 43, 50], 0), r([40, 48, 43, 50], 12)]), P('Break', 2, { 1: '0000000010100000', 3: '0000100000000000', 2: '00000000000011110000000011111111' }, ['0,16,40 16,16,43', ''])];
-      p.song = [0, 0, 1, 1, 0, 1, 2, 1, 1].map(function (i) { return { p: i, m: [] }; }); return p;
-    }
-  };
-
   // ================= checking files people open =================
   function num(v, a, b, d) { v = +v; return isFinite(v) ? cl(v, a, b) : d; }
   function str(v, n, d) { return typeof v === 'string' ? v.slice(0, n) : d; }
@@ -103,17 +79,19 @@
     z.kit = E.cleanKit(p.kit || b.kit);
     z.synths = arr(p.synths, 6).map(E.cleanSynth); if (!z.synths.length) z.synths = b.synths;
     z.pats = arr(p.pats, 12).map(function (q, i) {
-      var bars = pickOf(+q.bars, [1, 2, 4], 1), n = bars * 16, dd = arr(q.d, 8), tt = arr(q.t, 6), o = E.pattern(str(q.n, 20, E.LETTER[i]), bars, z.synths.length);
+      var bars = pickOf(+q.bars, [1, 2, 4], 1), n = bars * 16, dd = arr(q.d, 8), tt = arr(q.t, 6), o = E.pattern(str(q.n, 20, 'Pattern ' + (i + 1)), bars, z.synths.length);
       o.d = o.d.map(function (e, k) { var s = String(dd[k] || '').replace(/[^0-5]/g, '0').slice(0, n); return s + zero(n - s.length); });
       o.t = o.t.map(function (e, k) { return arr(tt[k], 600).filter(Array.isArray).map(function (v) { return [num(v[0], 0, n - .25, 0), num(v[1], .25, 64, 1), Math.round(num(v[2], 12, 108, 60)), num(v[3], .05, 1, .9)]; }); }); return o;
     }); if (!z.pats.length) z.pats = b.pats;
-    z.song = arr(p.song, 200).filter(function (q) { return q && z.pats[q.p]; }).map(function (q) { return { p: +q.p, m: arr(q.m, 8).filter(function (t) { return /^(d|s[0-5])$/.test(t); }) }; });
+    // Songs from before the free playlist were one row of sections. Lay them out on the first track.
+    var list = p.arr, pos = 0; if (!Array.isArray(list)) list = arr(p.song, 200).filter(function (q) { return q && z.pats[q.p]; }).map(function (q) { var l = z.pats[q.p].bars * 16, o = { p: q.p, m: q.m, at: pos, len: l, tr: 0 }; pos += l; return o; });
+    z.arr = arr(list, 600).filter(function (q) { return q && z.pats[q.p]; }).map(function (q) { return { p: +q.p, at: Math.round(num(q.at, 0, 20000, 0)), len: Math.round(num(q.len, 1, 4096, 16)), tr: Math.round(num(q.tr, 0, E.TRACKS - 1, 0)), m: arr(q.m, 8).filter(function (t) { return /^(d|s[0-5])$/.test(t); }) }; });
     z.vox = b.vox.map(function (e, i) {
       var v = arr(p.vox, 5)[i] || e; return { n: E.VOX[i], vol: num(v.vol, 0, 1.2, .8), pan: num(v.pan, -1, 1, 0), mu: v.mu ? 1 : 0, so: v.so ? 1 : 0, tune: num(v.tune, 0, 1, 0), speed: num(v.speed, 0, 1, .7), shift: Math.round(num(v.shift, -12, 12, 0)), size: num(v.size, -6, 6, 0), gate: num(v.gate, 0, 1, .2), ess: num(v.ess, 0, 1, .25), fx: cFx(v.fx),
         clips: arr(v.clips, 80).filter(function (c) { return c && ids(c.a); }).map(function (c) { return { i: E.uid(), a: c.a, at: num(c.at, 0, 20000, 0), off: num(c.off, 0, 600, 0), len: num(c.len, .02, 600, 1), g: num(c.g, 0, 2, 1), fi: num(c.fi, 0, 5, .01), fo: num(c.fo, 0, 5, .03) }; }) };
     }); return z;
   };
-  E.cleanKit = function (k) { var b = E.KITS.Ghosttown(); return b.map(function (e, i) { var q = (Array.isArray(k) && k[i]) || e, o = { k: E.KINDS[q.k] ? q.k : e.k, n: str(q.n, 20, e.n), tune: num(q.tune, -24, 24, 0), dec: num(q.dec, 0, 1, .5), tone: num(q.tone, 0, 1, .5), snap: num(q.snap, 0, 1, .5), drive: num(q.drive, 0, 1, 0), rev: num(q.rev, 0, 1, 0), vol: num(q.vol, 0, 1.2, .8), pan: num(q.pan, -1, 1, 0) }; if (/^[a-z0-9]{6,24}$/.test(q.a)) { o.a = q.a; o.st = num(q.st, 0, .99, 0); o.en = num(q.en, .01, 1, 1); o.rv = q.rv ? 1 : 0; } else if (o.k === 'sample') o.k = 'noise'; return o; }); };
+  E.cleanKit = function (k) { var b = E.KITS.Ghosttown(); return b.map(function (e, i) { var q = (Array.isArray(k) && k[i]) || e, o = { k: E.KINDS[q.k] ? q.k : e.k, n: str(q.n, 20, e.n), tune: num(q.tune, -24, 24, 0), dec: num(q.dec, 0, 1, .5), tone: num(q.tone, 0, 1, .5), snap: num(q.snap, 0, 1, .5), drive: num(q.drive, 0, 1, 0), rev: num(q.rev, 0, 1, 0), vol: num(q.vol, 0, 1.2, .8), pan: num(q.pan, -1, 1, 0) }; if (q.mu) o.mu = 1; if (/^[a-z0-9]{6,24}$/.test(q.a)) { o.a = q.a; o.st = num(q.st, 0, .99, 0); o.en = num(q.en, .01, 1, 1); o.rv = q.rv ? 1 : 0; } else if (o.k === 'sample') o.k = 'noise'; return o; }); };
   E.cleanSynth = function (s) {
     s = s || {}; var W = ['sine', 'triangle', 'sawtooth', 'square', 'custom'];
     return { n: str(s.n, 24, 'Synth'), o: [0, 1, 2].map(function (i) { var o = (s.o || [])[i] || {}, z = { w: pickOf(o.w, W, 'sine'), oct: Math.round(num(o.oct, -3, 3, 0)), semi: Math.round(num(o.semi, -12, 12, 0)), cent: num(o.cent, -50, 50, 0), vol: num(o.vol, 0, 1, i ? 0 : .8), uni: pickOf(+o.uni, [1, 2, 3, 4, 5], 1) }; if (z.w === 'custom' || o.cw) z.cw = (Array.isArray(o.cw) ? o.cw : []).concat(Array.apply(null, Array(64)).map(function () { return 0; })).slice(0, 64).map(function (v) { return num(v, -1, 1, 0); }); return z; }),
@@ -254,20 +232,23 @@
   E.Rig = Rig;
 
   // ================= turning patterns into a list of things to play =================
-  E.flat = function (p) { var at = 0; return p.song.map(function (b, i) { var l = p.pats[b.p].bars * 16, o = { i: i, p: b.p, m: b.m, at: at, len: l }; at += l; return o; }); };
-  E.steps = function (p) { return p.song.reduce(function (a, b) { return a + p.pats[b.p].bars * 16; }, 0); };
+  E.flat = function (p) { return p.arr.map(function (b, i) { return { i: i, p: b.p, m: b.m, at: b.at, len: b.len }; }); };
+  E.steps = function (p) { return p.arr.reduce(function (a, b) { return Math.max(a, b.at + b.len); }, 0); };
   E.end = function (p) { var sd = 60 / p.bpm / 4, e = E.steps(p); p.vox.forEach(function (v) { v.clips.forEach(function (c) { e = Math.max(e, c.at + c.len / sd); }); }); return e; };
   E.compile = function (p, blocks) {
     var ev = [], sw = p.swing;
     function sg(s) { return Math.floor(s) % 2 ? s + sw * .66 : s; }
+    // A clip longer than its pattern repeats it. A shorter one cuts it off.
     blocks.forEach(function (b) {
-      var q = p.pats[b.p];
-      if (b.m.indexOf('d') < 0) q.d.forEach(function (row, k) { for (var s = 0; s < row.length; s++) { var v = +row[s]; if (!v) continue; if (v < 3) ev.push({ s: b.at + sg(s), k: k, v: v === 2 ? .45 : 1 }); else for (var r = 0; r < v - 1; r++) ev.push({ s: b.at + sg(s) + r / (v - 1), k: k, v: .7 + .3 * r / (v - 1) }); } });
-      q.t.forEach(function (l, i) {
-        var y = p.synths[i]; if (!y || b.m.indexOf('s' + i) >= 0) return; var a = l.slice().sort(function (x, z) { return x[0] - z[0] || x[2] - z[2]; }), prev = null;
-        a.forEach(function (n, j) { var len = Math.min(n[1], b.len - n[0]), from = 0; if (y.mono) { for (var z = j + 1; z < a.length; z++) if (a[z][0] > n[0]) { len = Math.min(len, a[z][0] - n[0]); break; } if (prev && prev[0] + prev[1] >= n[0] - .01) from = prev[2]; prev = n; } if (len > 0) ev.push({ s: b.at + sg(n[0]), i: i, n: n[2], l: len, v: n[3], f: from }); });
-      });
+      var q = p.pats[b.p], L = q.bars * 16; for (var o = 0; o < b.len; o += L) lay(q, b, b.at + o, Math.min(L, b.len - o));
     });
+    function lay(q, b, at, len) {
+      if (b.m.indexOf('d') < 0) q.d.forEach(function (row, k) { if (p.kit[k].mu) return; for (var s = 0; s < row.length && s < len; s++) { var v = +row[s]; if (!v) continue; if (v < 3) ev.push({ s: at + sg(s), k: k, v: v === 2 ? .45 : 1 }); else for (var r = 0; r < v - 1; r++) ev.push({ s: at + sg(s) + r / (v - 1), k: k, v: .7 + .3 * r / (v - 1) }); } });
+      q.t.forEach(function (l, i) {
+        var y = p.synths[i]; if (!y || b.m.indexOf('s' + i) >= 0) return; var a = l.filter(function (n) { return n[0] < len; }).sort(function (x, z) { return x[0] - z[0] || x[2] - z[2]; }), prev = null;
+        a.forEach(function (n, j) { var ln = Math.min(n[1], len - n[0]), from = 0; if (y.mono) { for (var z = j + 1; z < a.length; z++) if (a[z][0] > n[0]) { ln = Math.min(ln, a[z][0] - n[0]); break; } if (prev && prev[0] + prev[1] >= n[0] - .01) from = prev[2]; prev = n; } if (ln > 0) ev.push({ s: at + sg(n[0]), i: i, n: n[2], l: ln, v: n[3], f: from }); });
+      });
+    }
     return ev.sort(function (a, b) { return a.s - b.s; });
   };
   Rig.prototype.fire = function (ev, a, b, zero, shift) { for (var i = 0; i < ev.length; i++) { var e = ev[i]; if (e.s < a) continue; if (e.s >= b) break; var t = zero + (e.s + (shift || 0)) * this.sd; if (e.k !== undefined) this.drum(e.k, t, e.v); else this.note(e.i, e.n, t, e.l * this.sd, e.v, e.f); } };
@@ -275,7 +256,7 @@
   // ================= rendering =================
   E.render = function (p, src, clip, o, say) {
     o = o || {}; var sd = 60 / p.bpm / 4, secs = E.end(p) * sd, tail = 2.5, sr = 44100, c, len = Math.ceil((secs + tail) * sr);
-    if (secs < .5) return Promise.reject(new Error('There\'s nothing in your song yet.')); if (secs > E.MAX) return Promise.reject(new Error('Songs can be up to 5 minutes long.'));
+    if (secs < .5) return Promise.reject(new Error('There\'s nothing in the playlist yet. Put some patterns in it first.')); if (secs > E.MAX) return Promise.reject(new Error('Songs can be up to 5 minutes long.'));
     try { c = new OC(2, len, sr); } catch (e) { return Promise.reject(new Error('This device can\'t render a song that long. Try a shorter one.')); }
     var rig = new Rig(c, p, src, clip, false), ev = E.compile(p, E.flat(p)), W = 1, tot = secs + tail, k; rig.vocals(0, 0);
     function win(n) { rig.fire(ev, n * W / sd, (n + 1) * W / sd, 0); }
