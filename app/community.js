@@ -482,7 +482,7 @@
     return true;
   };
 
-  A.tabs([['music', 'Music', 'disc'], ['sound', 'SoundCloud', 'wave', 1], ['drops', 'Drops', 'drop'], ['play', 'Play', 'play2'], ['forum', 'Forum', 'chat'], ['more', 'More', 'more']]);
+  A.tabs([['music', 'Music', 'disc'], ['sound', 'SoundCloud', 'wave', 1], ['drops', 'Drops', 'drop'], ['play', 'Play', 'play2'], ['studio', 'Studio', 'keys', 0, 'play:maker'], ['forum', 'Forum', 'chat'], ['more', 'More', 'more']]);
   document.addEventListener('click', function (e) { if (e.target.dataset && 'zoom' in e.target.dataset) e.target.classList.toggle('full'); });
   A.start();
   if (ses) rpc('me').then(function (m) { if (m) setMe(m); }).catch(function () { });

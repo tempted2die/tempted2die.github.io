@@ -4,7 +4,7 @@
   var inApp = / T2DApp\//.test(navigator.userAgent);
   var I = {
     play: 'M5 3v18l16-9z', pause: 'M5 3h5v18H5zM14 3h5v18h-5z', next: 'M4 3v18l12-9zM17 3h3v18h-3z', back: 'M15 3l3 3-6 6 6 6-3 3-9-9z',
-    disc: 'M12 2a10 10 0 100 20 10 10 0 000-20zm0 7a3 3 0 110 6 3 3 0 010-6z', wave: 'M2 10h2v4H2zM6 6h2v12H6zM10 2h2v20h-2zM14 7h2v10h-2zM18 4h2v16h-2z',
+    keys: 'M3 4h18v16H3zM5 6v12h3.300v-5H7V6zm12 0v7h-1.300v5H19V6zm-5.700 0v7H10v5h4v-5h-1.300V6z', disc: 'M12 2a10 10 0 100 20 10 10 0 000-20zm0 7a3 3 0 110 6 3 3 0 010-6z', wave: 'M2 10h2v4H2zM6 6h2v12H6zM10 2h2v20h-2zM14 7h2v10h-2zM18 4h2v16h-2z',
     beat: 'M3 4h18v16H3zM10 8v8l6-4z', more: 'M3 4h18v3H3zM3 10.5h18v3H3zM3 17h18v3H3z', drop: 'M13 2L4 14h6l-1 8 9-12h-6z', chat: 'M2 3h20v14H11l-6 5v-5H2z', heart: 'M12 21L3 12a5.5 5.5 0 119-6 5.5 5.5 0 119 6z', dots: 'M3 10h4v4H3zM10 10h4v4h-4zM17 10h4v4h-4z', coin: 'M12 2a10 10 0 100 20 10 10 0 000-20zM8.2 9.6a3.8 3.8 0 117 2L11.6 15H16v2.4H8v-2.2l5-4.6a1.4 1.4 0 10-2.4-1z', play2: 'M7 6h10a5 5 0 015 5v3a4 4 0 01-7.2 2.4L14 15h-4l-.8 1.4A4 4 0 012 14v-3a5 5 0 015-5zM7 9v2H5v2h2v2h2v-2h2v-2H9V9zM16 9v2h2V9zM14 12v2h2v-2z', fire: 'M13 1c1 4 6 6 6 12a7 7 0 01-14 0c0-3 1.500-5 3-6 0 2 1 3 2 3 1-3 0-6 3-9z', pic: 'M2 4h20v16H2zM5 7v8l4-4 4 4 2-2 4 4V7z', lock: 'M6 10V7a6 6 0 1112 0v3h2v12H4V10zm3 0h6V7a3 3 0 10-6 0z', link: 'M4 4h7v3H7v10h10v-4h3v7H4zM13 4h7v7h-3V9l-6 6-2-2 6-6h-2z'
   };
   function svg(n) { return '<svg viewBox="0 0 24 24" fill-rule="evenodd" aria-hidden="true"><path d="' + I[n] + '"/></svg>'; }
@@ -211,7 +211,7 @@
     if (App.leave) { App.leave(); App.leave = null; }
     $('#app').innerHTML = V[view.tab](view.id); $('#app').dataset.v = view.tab + (view.id && view.tab !== 'music' ? '-page' : '');
     var nav = $('#nav'); nav.style.gridTemplateColumns = 'repeat(' + TABS.filter(function (t) { return !t[3]; }).length + ',1fr)';
-    nav.innerHTML = TABS.map(function (n) { return '<button data-tab="' + n[0] + '"' + (n[3] ? ' class="wide"' : '') + (n[0] === view.tab || (n[0] === 'music' && view.tab === 'sound' && innerWidth < 900) ? ' aria-current="page"' : '') + '>' + svg(n[2]) + n[1] + '</button>'; }).join('');
+    nav.innerHTML = TABS.map(function (n) { var in_ = view.tab === 'play' && view.id === 'maker'; return '<button ' + (n[4] ? 'data-go="' + n[4] + '"' : 'data-tab="' + n[0] + '"') + (n[3] ? ' class="wide"' : '') + ((in_ ? n[0] === 'studio' : n[0] === view.tab) || (n[0] === 'music' && view.tab === 'sound' && innerWidth < 900) ? ' aria-current="page"' : '') + '>' + svg(n[2]) + n[1] + '</button>'; }).join('');
     halftone(); mini(); window.scrollTo(0, y);
     if (App.after) { var f = App.after; App.after = null; f(); }
     if (shown) { var im = $('.hero img'), r = shown; if (im.complete) learn(r, im); else im.onload = function () { learn(r, im); }; }
@@ -233,7 +233,7 @@
     view = { tab: p.tab, id: p.id }; App.wantY = p.y; render(); window.scrollTo(0, p.y); return true;
   }
   function address() {
-    var m = location.hash.match(/^#([a-z]+)(?:\/([a-z0-9]+))?$/i), id = m && m[2] || null; if (!m || !TABS.some(function (t) { return t[0] === m[1]; })) return { tab: 'music', id: null };
+    var m = location.hash.match(/^#([a-z]+)(?:\/([a-z0-9]+))?$/i), id = m && m[2] || null; if (m && m[1] === 'studio') return { tab: 'play', id: 'maker' }; if (!m || !TABS.some(function (t) { return t[0] === m[1]; })) return { tab: 'music', id: null };
     if (m[1] === 'music') { id = +id || null; if (id && !find(id)) id = null; }
     return { tab: m[1], id: id };
   }
