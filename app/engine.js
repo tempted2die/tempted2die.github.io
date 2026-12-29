@@ -228,7 +228,7 @@
   function table(c, w) { var m = waves && waves.get(c); if (!m) { m = {}; if (waves) waves.set(c, m); } if (m['t' + w]) return m['t' + w]; var h = E.WAVES[w][1], re = new Float32Array(h.length + 1), im = new Float32Array(h.length + 1); h.forEach(function (v, i) { im[i + 1] = v; }); return m['t' + w] = c.createPeriodicWave(re, im, { disableNormalization: false }); }
   // ================= effects =================
   // They live in dsp.js, on the audio thread. A context has to load that file once before it can use them.
-  E.DSP = 'dsp.js?v=23';
+  E.DSP = 'dsp.js?v=24';
   E.ready = function (c) { if (c._fx) return c._fx; if (!c.audioWorklet || !window.AudioWorkletNode) return c._fx = Promise.resolve(false); var ok = function () { return c._ok = true; }; return c._fx = c.audioWorklet.addModule(E.DSP).then(ok).catch(function () { // inside the Android app the audio thread can't fetch files itself, so hand it the code
     return fetch(E.DSP).then(function (r) { return r.text(); }).then(function (t) { return c.audioWorklet.addModule(E.DSPB = E.DSPB || URL.createObjectURL(new Blob([t], { type: 'application/javascript' }))); }).then(ok); }).catch(function () { return false; }); };
   function wob(c, add, hzv, amt, param, type) { var o = add(c.createOscillator(), 1), g = add(gain(c, amt)); if (type) o.type = type; o.frequency.value = hzv; o.connect(g); if (param) g.connect(param); o.start(); return g; }

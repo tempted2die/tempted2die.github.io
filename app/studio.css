@@ -209,3 +209,8 @@ body:has(#studio){padding-bottom:0!important}body:has(#studio) nav,body:has(#stu
 @media(max-width:899px){.cn{padding:0 6px!important}#studio .btabs button{height:38px;font-size:14px}.dc{height:38px!important}#w-rack .addc{height:38px}}
 #studio .btabs{display:flex!important;justify-content:space-between}#studio .btabs button{flex:0 0 auto!important;width:auto!important;min-width:0;padding:0 5px!important;font-size:12px;letter-spacing:0}
 @media(max-width:899px){#studio .btabs button{font-size:14px;padding:0 9px!important}}
+
+/* Gasifier */
+.v-gas{flex:1 0 300px!important;min-height:250px;cursor:ns-resize}
+.win:has(.v-gas){--hot:#c3e02e}.win:has(.v-gas) .wb{background:linear-gradient(#5b5019,#3a330f)}.win:has(.v-gas) .pgr{background:#0003;border-color:#0005}.win:has(.v-gas) .pgr h4{color:#d7cf9a}.win:has(.v-gas) .kn span,.win:has(.v-gas) .plh{color:#f3efd2}
+.win:has(.v-gas) .pgr:first-child .kn{width:86px}.win:has(.v-gas) .pgr:first-child .kn svg{width:70px;height:70px}.gasc{padding:8px 12px 0}
