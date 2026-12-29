@@ -106,7 +106,7 @@
         clips: arr(v.clips, 80).filter(function (c) { return c && ids(c.a); }).map(function (c) { return { i: E.uid(), a: c.a, at: num(c.at, 0, 20000, 0), off: num(c.off, 0, 600, 0), len: num(c.len, .02, 600, 1), g: num(c.g, 0, 2, 1), fi: num(c.fi, 0, 5, .01), fo: num(c.fo, 0, 5, .03) }; }) };
     }); return z;
   };
-  E.cleanKit = function (k) { var b = E.KITS.Ghosttown(), n = Array.isArray(k) && k.length > 8 ? k.slice(0, 200) : b; return n.map(function (_, i) { var e = b[i % 8], q = (Array.isArray(k) && k[i]) || e, o = { k: E.KINDS[q.k] ? q.k : e.k, n: str(q.n, 40, e.n), tune: num(q.tune, -24, 24, 0), dec: num(q.dec, 0, 1, .5), tone: num(q.tone, 0, 1, .5), snap: num(q.snap, 0, 1, .5), drive: num(q.drive, 0, 1, 0), rev: num(q.rev, 0, 1, 0), vol: num(q.vol, 0, 1.2, .8), pan: num(q.pan, -1, 1, 0) }; if (q.mu) o.mu = 1; if (q.ck) o.ck = q.ck === 2 ? 2 : 1; if (/^[a-z0-9]{6,24}$/.test(q.a)) { o.a = q.a; o.st = num(q.st, 0, .99, 0); o.en = num(q.en, .01, 1, 1); o.rv = q.rv ? 1 : 0; } else if (o.k === 'sample') o.k = 'noise'; return o; }); };
+  E.cleanKit = function (k) { var b = E.KITS.Ghosttown(), n = Array.isArray(k) && k.length > 8 ? k.slice(0, 200) : b; return n.map(function (_, i) { var e = b[i % 8], q = (Array.isArray(k) && k[i]) || e, o = { k: E.KINDS[q.k] ? q.k : e.k, n: str(q.n, 40, e.n), tune: num(q.tune, -24, 24, 0), dec: num(q.dec, 0, 1, .5), tone: num(q.tone, 0, 1, .5), snap: num(q.snap, 0, 1, .5), drive: num(q.drive, 0, 1, 0), rev: num(q.rev, 0, 1, 0), vol: num(q.vol, 0, 1.2, .8), pan: num(q.pan, -1, 1, 0) }; if (q.mu) o.mu = 1; if (q.ck >= 1 && q.ck <= 5) o.ck = Math.round(q.ck); if (/^[a-z0-9]{6,24}$/.test(q.a)) { o.a = q.a; o.st = num(q.st, 0, .99, 0); o.en = num(q.en, .01, 1, 1); o.rv = q.rv ? 1 : 0; } else if (o.k === 'sample') o.k = 'noise'; return o; }); };
   E.cleanSynth = function (s) {
     s = s || {}; var W = ['sine', 'triangle', 'sawtooth', 'square', 'custom'], W2 = W.concat(Object.keys(E.WAVES || {}));
     var z = { n: str(s.n, 24, 'Synth'), o: [0, 1, 2].map(function (i) { var o = (s.o || [])[i] || {}, z = { w: pickOf(o.w, W2, 'sine'), oct: Math.round(num(o.oct, -3, 3, 0)), semi: Math.round(num(o.semi, -12, 12, 0)), cent: num(o.cent, -50, 50, 0), vol: num(o.vol, 0, 1, i || (s.eng && s.eng !== 'va') ? 0 : .8), uni: Math.round(num(o.uni, 1, 9, 1)) }; if (o.w2 && W2.indexOf(o.w2) >= 0) z.w2 = o.w2; if (z.w === 'custom' || o.cw) z.cw = (Array.isArray(o.cw) ? o.cw : []).concat(Array.apply(null, Array(64)).map(function () { return 0; })).slice(0, 64).map(function (v) { return num(v, -1, 1, 0); }); return z; }),
@@ -130,7 +130,10 @@
   E.ins = function (i) { var b = i - E.BUS, z = { n: i === 0 ? 'Master' : b >= 0 ? E.BUSN[b] : i >= E.VOC && i < E.VOC + 5 ? ['Main 1', 'Main 2', 'Main 3', 'Adlib 1', 'Adlib 2'][i - E.VOC] : 'Insert ' + i, vol: .8, pan: 0, mu: 0, so: 0, fx: [], to: i ? [[0, 1, 0]] : [], st: E.strip(), dl: 0, col: 0 }; if (b === 3) z.fx = [E.slot('verb', null, 'Send, all wet')]; if (b === 4) z.fx = [E.slot('delay', null, 'Send, all wet')]; return z; };
   // Would sending "from" into "to" make a loop?
   E.loops = function (p, from, to) { if (from === to || !from) return true; var seen = {}, l = [to]; while (l.length) { var k = l.pop(); if (k === from) return true; if (seen[k]) continue; seen[k] = 1; (p.ins[k].to || []).forEach(function (e) { l.push(e[0]); }); } return false; };
-  E.drumCh = function (q, ins) { var d = E.cleanKit([q])[0], c = { k: 'drum', n: d.n, vol: d.vol, pan: d.pan, mu: 0, ins: ins || 0, d: d }; return c; };
+  // Which sounds stop each other. 1: closed hat, 2: open hat, 3: an 808, stops every other 808, 4: only stops itself, 5: switched off, 0: nothing.
+  E.is808 = function (d) { return d.k === 'sub' || /^stocklow/.test(d.a || '') || d.k === 'sample' && /808/.test(d.n + ' ' + (d.g || '')); };
+  E.cutOf = function (d) { return d.ck === 5 ? 0 : d.ck || (d.k === 'ohat' ? 2 : d.k === 'hat' ? 1 : d.k === 'sample' && E.is808(d) ? 3 : 0); };
+  E.drumCh = function (q, ins) { var d = E.cleanKit([q])[0]; if (!d.ck && d.k === 'sample' && E.is808(q)) d.ck = 3; var c = { k: 'drum', n: d.n, vol: d.vol, pan: d.pan, mu: 0, ins: ins || 0, d: d }; return c; };
   E.synCh = function (y, ins) { var z = E.cleanSynth(y), c = { k: 'synth', n: z.n, vol: z.vol, pan: z.pan, mu: 0, ins: ins || 0, y: z }; return c; };
   E.pat = function (n, chs) { var t = []; while (t.length < chs) t.push([]); return { n: n, len: 16, t: t }; };
   E.fresh = function () {
@@ -293,6 +296,13 @@
   Rig.prototype.keep = function (g, end) { if (this.live) { this.on.push({ g: g, end: end }); if (this.on.length > 80) { var n = this.c.currentTime; this.on = this.on.filter(function (q) { return q.end > n; }); } } };
   Rig.prototype.hit = function (i, n, t, dur, vel, from, held, at) { var c = this.p.ch[i]; if (!c || !this.cs[i]) return null; if (c.k === 'drum') { this.drum(i, t, vel, n - 60); return null; } return this.note(i, n, t, dur, vel, from, held, at); };
 
+  // Stops what's still ringing in a group when the next hit lands. Hits at the same moment are a layer, so they leave each other alone.
+  Rig.prototype.choke = function (k, quiet, v) {
+    var now = this.live ? this.c.currentTime : -1, l = (this.chok[k] || []).filter(function (o) { return o.end > now; });
+    function cut(o, t) { if (t >= o.end - .015) return; o.end = t; try { o.g.gain.cancelScheduledValues(t); o.g.gain.setTargetAtTime(0, t, .003); o.src.forEach(function (s) { s.stop(t + .03); }); } catch (e) { } }
+    l.forEach(function (o) { if (o.t < v.t - .004) { if (!o.quiet) cut(o, v.t); } else if (o.t > v.t + .004 && !quiet) cut(v, o.t); }); l.push(v); v.quiet = quiet; this.chok[k] = l;
+  };
+
   Rig.prototype.drum = function (i, t, vel, up) {
     var c = this.c, q = this.p.ch[i].d, g = c.createGain(), end, f = Math.pow(2, (q.tune + (up || 0)) / 12), src = [], me = this; g.connect(this.cs[i].input); if (t < c.currentTime) t = c.currentTime;
     function env(n, v, len) { n.gain.setValueAtTime(Math.max(.0001, v), t); n.gain.exponentialRampToValueAtTime(.0005, t + len); }
@@ -312,7 +322,7 @@
     else if (k === 'zap') { tone('sawtooth', (1800 + 4000 * T) * f, 60 * f, .05 + D * .25, .7, .06 + D * .4); }
     else if (k === 'noise') { hiss(noise(c), T > .5 ? 'highpass' : 'lowpass', T > .5 ? 400 + (T - .5) * 9000 : 700 + T * 9000, .8 + S * 4, .8, .03 + D * 1.2); }
     else { var b = q.a && this.src(q.a, q.rv); if (!b) return; var s = c.createBufferSource(), a0 = (q.rv ? 1 - q.en : q.st) * b.duration, len = Math.max(.01, (q.en - q.st) * b.duration), real = len / f * (.05 + Math.min(1, D * 1.9)); real = D >= .5 ? len / f : Math.max(.02, real); s.buffer = b; s.playbackRate.value = f; g.gain.setValueAtTime(vel, t); g.gain.setValueAtTime(vel, t + Math.max(0, real - .012)); g.gain.linearRampToValueAtTime(0, t + real); var lpq = eq(c, 'lowpass', 600 * Math.pow(30, Math.min(1, T * 2)), null, .5); s.connect(T < .5 ? lpq : g); lpq.connect(g); s.start(t, a0, len); src.push(s); end = t + real; }
-    var ck = q.ck || (k === 'ohat' ? 2 : k === 'hat' ? 1 : 0); if (ck) { if (this.chok[0]) try { this.chok[0].gain.setTargetAtTime(0, t, .006); } catch (e) { } this.chok[0] = ck === 2 ? g : null; }
+    var ck = E.cutOf(q); if (ck) this.choke(ck < 3 ? 'hat' : ck === 3 ? '808' : i, ck === 1, { g: g, t: t, end: end, src: src });
     var last = src[src.length - 1]; if (last) last.onended = function () { setTimeout(function () { try { g.disconnect(); } catch (e) { } }, me.live ? 400 : 0); }; this.keep(g, end);
   };
 
