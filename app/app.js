@@ -110,7 +110,7 @@
     return '<div class="top home"><span class="logo">tempted2die</span></div><div class="home">' + releaseHTML(r).replace('</div></section>', '<div style="height:12px" class="hide-l"></div>' + row('Full songs on SoundCloud', 'Every upload, start to finish', 'data-go="sound:"') + '</div></section>') + '<div class="roll"><div>' + roll[0].join('') + '</div><div>' + roll[1].join('') + '</div></div></div>';
   }
   function scSplit(t) { var m = t.match(/^(.*?) \((prod\. .*|feat\. .*)\)$/i); return m ? [m[1], m[2]] : [t, '']; }
-  function scSrc(path, play) { return 'https://w.soundcloud.com/player/?url=' + encodeURIComponent('https://soundcloud.com/tempted2diee' + (path ? '/' + path : '')) + '&color=%23ff9a4a&auto_play=' + !!play + '&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false&visual=false'; }
+  function scSrc(path, play) { return 'https://w.soundcloud.com/player/?url=' + encodeURIComponent('https://soundcloud.com/tempted2diee' + (path ? '/' + path : '')) + '&color=%23ff9a4a&auto_play=' + !!play + '&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false&visual=true'; }
   function sound() {
     shown = null; theme(); var y = '';
     return '<div class="top"><span class="mark">SoundCloud</span><button data-url="https://soundcloud.com/tempted2diee">Follow</button></div>' +
