@@ -12,6 +12,9 @@
     first: ['Which came first?', 'Keep the streak going', '#dcdcde'],
     order: ['Track order', 'Put the tracklist back together', '#6f8060']
   };
+  // The picture each game goes by.
+  A.SHOT = { hits: 1868040550, rat: 1896133147, quiz: 1817517654, cover: 1820199357, scramble: 1891002940, match: 1830868524, first: 1817559829, order: 1882587645 };
+  A.lead = function (k, mark, html) { return A.topBack('Play') + '<div class="one lead"><section class="rel">' + A.photo('covers/' + A.SHOT[k] + '.jpg', mark) + '<div class="info"><div class="head">' + html + '</div></div></section></div>'; };
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
   function btn(label, attr, fill) { return '<button class="btn' + (fill ? ' fill' : '') + '" ' + attr + '>' + label + '</button>'; }
@@ -34,9 +37,12 @@
     if (A.game && s.ticket) A.game.finish(s.ticket, score).then(function (n) { mine.note = n; if ($('#earned') && st === mine) $('#earned').textContent = n; });
   }
   function intro(k, how, extra) {
-    var o = st && st.k === k && st.over ? st : null; A.theme(INFO[k][2]);
-    return top(k) + '<div class="pad"><h1 class="big mid">' + esc(o ? o.line : INFO[k][0]) + '</h1><p class="sub">' + (o ? (o.rec ? 'New personal best.' : 'Your best: ' + o.best.toLocaleString()) + '<br><span id="earned">' + esc(o.note) + '</span>' : esc(how) + (A.game && A.game.hint ? '<br><span id="earned">' + esc(A.game.hint()) + '</span>' : '')) + '</p>' + (extra || '<div class="acts">' + btn(svg('play') + (o ? 'Play again' : 'Start'), 'data-gstart="' + k + '"', 1) + (A.game ? btn('This week\'s scores', 'data-go="play:board"') : '') + '</div>') + '</div>';
+    var o = st && st.k === k && st.over ? st : null; A.theme();
+    var h = '<h1 class="big">' + esc(o ? o.line : INFO[k][0]) + '</h1><p class="sub">' + (o ? (o.rec ? 'New personal best.' : 'Your best: ' + o.best.toLocaleString()) + '<br><span id="earned">' + esc(o.note) + '</span>' : esc(how) + (A.game && A.game.hint ? '<br><span id="earned">' + esc(A.game.hint()) + '</span>' : '')) + '</p>' + (extra || '<div class="acts">' + btn(svg('play') + (o ? 'Play again' : 'Start'), 'data-gstart="' + k + '"', 1) + (A.game ? btn('This week\'s scores', 'data-go="play:board"') : '') + '</div>');
+    return extra ? A.topBack('Play') + '<div class="pad">' + h + '</div>' : A.lead(k, o ? o.best.toLocaleString() : '', h);
   }
+  // The same street, at night.
+  function mute(h) { return '#' + [1, 3, 5].map(function (i, n) { return ('0' + Math.round(parseInt(h.substr(i, 2), 16) * .24 + [13, 13, 12][n] * .76).toString(16)).slice(-2); }).join(''); }
   function live(k) { return st && st.k === k && !st.over; }
 
   // ================= Hit the note =================
@@ -94,15 +100,15 @@
       if (n.hit === 1) { var a = (ac.currentTime - n.gone) / .25; if (a < 1) { x.fillStyle = COL[n.lane]; for (var k = 0; k < 12; k++) { x.beginPath(); x.arc(cx + Math.cos(k * .5236) * R * (1 + a * 1.4), line + Math.sin(k * .5236) * R * (1 + a * 1.4), 6 * (1 - a), 0, 7); x.fill(); } } return; }
       if (y < -40 || y > h + 40) return; x.globalAlpha = n.hit === 2 ? .25 : 1; x.fillStyle = COL[n.lane]; x.beginPath(); x.arc(cx, y, R, 0, 7); x.fill(); x.fillStyle = '#000'; x.beginPath(); x.arc(cx, y, R * .42, 0, 7); x.fill(); x.globalAlpha = 1;
     });
-    x.textAlign = 'center'; x.fillStyle = '#fff'; if (t < 0) { x.font = '90px Jacquard'; x.fillText(Math.ceil(-t), w / 2, h * .42); }
-    else { if (ac.currentTime - g.wordAt < .5) { x.font = '44px Jacquard'; x.fillText(g.word, w / 2, h * .3); } if (g.combo > 4) { x.font = '480 20px "Mona Sans", "Segoe UI", sans-serif'; x.fillText(g.combo + ' in a row', w / 2, h * .3 + 34); } }
+    x.textAlign = 'center'; x.fillStyle = '#fff'; if (t < 0) { x.font = '200 90px Hanken'; x.fillText(Math.ceil(-t), w / 2, h * .42); }
+    else { if (ac.currentTime - g.wordAt < .5) { x.font = '200 44px Hanken'; x.fillText(g.word, w / 2, h * .3); } if (g.combo > 4) { x.font = '480 20px "Mona Sans", "Segoe UI", sans-serif'; x.fillText(g.combo + ' in a row', w / 2, h * .3 + 34); } }
     if (matchMedia('(hover:hover)').matches) { x.font = '480 16px "Mona Sans", "Segoe UI", sans-serif'; x.fillStyle = '#aaa'; for (i = 0; i < 4; i++) x.fillText(KEYS[i].toUpperCase(), (i + .5) * lw, h - 16); }
     x.fillStyle = '#fff'; x.fillRect(0, 0, w * Math.max(0, t / g.buf.duration), 4);
   }
   P.hits = function () {
     A.leave = function () { cancelAnimationFrame(raf); if (live('hits') && !st.loading && !src) return; };
     if (live('hits')) {
-      A.theme('#000000'); if (st.loading) return top('hits') + '<p class="pad sub">Listening to ' + esc(st.song.t) + ' and writing down the notes</p>';
+      A.theme(); if (st.loading) return top('hits') + '<p class="pad sub">Listening to ' + esc(st.song.t) + ' and writing down the notes</p>';
       A.after = function () { cancelAnimationFrame(raf); hitsDraw(); };
       return top('hits') + '<canvas id="game" class="game" data-lanes role="img" aria-label="Notes falling in four lanes. Press D, F, J and K, or tap the lanes."></canvas>';
     }
@@ -149,7 +155,7 @@
   function ratDraw(now) {
     var c = $('#game'), g = st; if (!c || !live('rat')) return; var d = Math.min(.034, g.last ? (now - g.last) / 1000 : .016); g.last = now; if (!g.dead) ratStep(d);
     var w = c.clientWidth, h = c.clientHeight, W = 240, H = Math.round(W * h / w), z = Math.min(3, Math.max(2, Math.round(w / W))); if (c.width !== W * z || c.height !== H * z) { c.width = W * z; c.height = H * z; }
-    var x = c.getContext('2d'), G = H - Math.max(34, Math.round(H * .2)), r = g.list[Math.floor(g.m / 120) % g.list.length], col = A.colorOf(r), dark = A.lum(col) < .2, ink = dark ? '#fff' : '#000', i; x.setTransform(z, 0, 0, z, 0, 0); x.imageSmoothingEnabled = true; x.fillStyle = col; x.fillRect(0, 0, W, H);
+    var x = c.getContext('2d'), G = H - Math.max(34, Math.round(H * .2)), r = g.list[Math.floor(g.m / 120) % g.list.length], col = mute(A.colorOf(r)), dark = A.lum(col) < .2, ink = dark ? '#fff' : '#000', i; x.setTransform(z, 0, 0, z, 0, 0); x.imageSmoothingEnabled = true; x.fillStyle = col; x.fillRect(0, 0, W, H);
     x.fillStyle = ink; x.globalAlpha = .13; for (i = 0; i < 9; i++) { var bx = ((i * 41 - g.m * 2.2) % 369 + 369) % 369 - 50, bh = 40 + (i * 53 % 70); for (var yy = G - bh; yy < G; yy += 5) for (var xx = 0; xx < 30; xx += 5) { x.beginPath(); x.arc(bx + xx + (Math.round(yy / 5) % 2 ? 2.5 : 0), yy, 1.2 + (yy - G + bh) / bh, 0, 7); x.fill(); } } x.globalAlpha = 1;
     g.boards.forEach(function (b) { x.fillStyle = '#000'; x.fillRect(b.x + 22, G - 50, 4, 50); x.fillRect(b.x - 2, G - 98, 52, 52); x.drawImage(b.i, b.x, G - 96, 48, 48); });
     x.fillStyle = '#000'; x.fillRect(0, G, W, H - G); x.fillStyle = '#fff'; for (i = 0; i < 8; i++) x.fillRect(((i * 40 - g.m * 15) % 320 + 320) % 320 - 40, G + (H - G) / 2, 18, 2);
@@ -159,14 +165,14 @@
       else if (o.k === 'barrel') { x.fillStyle = '#ff6a1a'; x.fillRect(o.x, b - 19, 14, 19); x.fillStyle = '#fff'; x.fillRect(o.x, b - 15, 14, 3); x.fillRect(o.x, b - 8, 14, 3); }
       else { x.fillStyle = '#111'; x.fillRect(o.x, b - 27, 17, 27); x.strokeStyle = '#fff'; x.lineWidth = 1; x.strokeRect(o.x + .5, b - 26.5, 16, 26); ell(x, '#555', o.x + 8.5, b - 19, 5, 5); ell(x, '#555', o.x + 8.5, b - 8, 5, 5); }
     });
-    drawRat(x, 46, G - g.y, g.y > 1, g.t, g.img); x.fillStyle = ink; x.textAlign = 'left'; x.font = '26px Jacquard'; x.fillText(P.score(), 10, 28); x.textAlign = 'right'; x.font = '480 8px "Mona Sans", "Segoe UI", sans-serif'; x.fillText(A.noFeat(r.title), W - 10, 20);
+    drawRat(x, 46, G - g.y, g.y > 1, g.t, g.img); x.fillStyle = ink; x.textAlign = 'left'; x.font = '200 26px Hanken'; x.fillText(P.score(), 10, 28); x.textAlign = 'right'; x.font = '480 8px "Mona Sans", "Segoe UI", sans-serif'; x.fillText(A.noFeat(r.title), W - 10, 20);
     if (g.m < 14) { x.textAlign = 'center'; x.font = '480 10px "Mona Sans", "Segoe UI", sans-serif'; x.fillText('Tap to jump. Tap again in the air.', W / 2, 60); }
     if (g.dead) { if (!g.end) g.end = now; if (now - g.end > 700) { tune.pause(); var s = P.score(); over(s, s.toLocaleString() + ' points'); return; } }
     raf = requestAnimationFrame(ratDraw);
   }
   P.rat = function () {
     A.leave = function () { cancelAnimationFrame(raf); };
-    if (live('rat')) { A.theme('#000000'); A.after = function () { cancelAnimationFrame(raf); st.last = 0; raf = requestAnimationFrame(ratDraw); }; return top('rat') + '<canvas id="game" class="game" data-jump role="img" aria-label="A rat on a skateboard. Press space or tap to jump."></canvas>'; }
+    if (live('rat')) { A.theme(); A.after = function () { cancelAnimationFrame(raf); st.last = 0; raf = requestAnimationFrame(ratDraw); }; return top('rat') + '<canvas id="game" class="game" data-jump role="img" aria-label="A rat on a skateboard. Press space or tap to jump."></canvas>'; }
     if (songs().length < 8) A.goLive();
     return intro('rat', 'Tap or press space to jump, and again for a double jump. Coins are worth 3 points. The street changes with every cover, and one of my songs plays while you skate. Once you\'ve made a character, it does the skating.');
   };
@@ -184,14 +190,14 @@
   P.cover = function () {
     A.leave = function () { cancelAnimationFrame(raf); };
     if (!live('cover')) return intro('cover', 'Eight covers start as big blocks and slowly sharpen. The faster you name one, the more it\'s worth.');
-    A.theme(INFO.cover[2]); var g = st, done = g.pick !== null; g.drawn = 0; A.after = function () { cancelAnimationFrame(raf); coverDraw(); };
+    A.theme(); var g = st, done = g.pick !== null; g.drawn = 0; A.after = function () { cancelAnimationFrame(raf); coverDraw(); };
     return top('cover') + '<p class="pad sub" style="margin:0 0 12px">Cover ' + (g.n + 1) + ' of 8, ' + g.score + ' points</p><canvas id="cov" class="cov1" width="360" height="360" role="img" aria-label="A blurry album cover"></canvas><div class="opts">' + g.opts.map(function (r, i) { return '<button class="btn' + (done ? r === g.r ? ' yes' : i === g.pick ? ' no' : '' : '') + '" data-cpick="' + i + '"' + (done ? ' disabled style="opacity:' + (r === g.r ? 1 : .55) + '"' : '') + '>' + esc(A.noFeat(r.title)) + '</button>'; }).join('') + '</div>' + (done ? '<div class="acts pad">' + btn(g.n < 7 ? 'Next cover' : 'See your score', 'data-cnext', 1) + '</div>' : '');
   };
 
   // ================= Match =================
   P.match = function () {
     if (!live('match')) return intro('match', 'Eight pairs of covers, face down. Ten turns or fewer gets you the full 30 points.');
-    A.theme(INFO.match[2]); var g = st;
+    A.theme(); var g = st;
     return top('match') + '<p class="pad sub" style="margin:0 0 14px" id="turns">' + g.turns + (g.turns === 1 ? ' turn' : ' turns') + '</p><div class="cards">' + g.cards.map(function (c, i) { var up = c.done || g.up.indexOf(i) >= 0; return '<button data-card="' + i + '" class="' + (up ? 'up' : '') + (c.done ? ' done' : '') + '" aria-label="' + (up ? esc(c.r.title) : 'Card ' + (i + 1)) + '">' + (up ? '<img src="' + esc(c.r.art) + '" alt="">' : '<span>2</span>') + '</button>'; }).join('') + '</div>';
   };
   function flip(i) {
@@ -207,7 +213,7 @@
   function scrTick() { var g = st; if (!live('scramble')) return; var left = Math.ceil((g.end - Date.now()) / 1000); if (left <= 0) { over(g.score, g.score === 1 ? '1 title' : g.score + ' titles'); return; } if ($('#left')) $('#left').textContent = left; setTimeout(scrTick, 200); }
   P.scramble = function () {
     if (!live('scramble')) return intro('scramble', 'Tap the letters in order to spell one of my titles. You can type them too. Get as many as you can in 60 seconds.');
-    A.theme(INFO.scramble[2]); var g = st, k = 0;
+    A.theme(); var g = st, k = 0;
     return top('scramble') + '<p class="pad sub" style="margin:0 0 20px"><b id="left">' + Math.max(0, Math.ceil((g.end - Date.now()) / 1000)) + '</b> seconds, ' + g.score + ' right</p><div class="word' + (g.bad ? ' bad' : '') + '">' + g.word.split(' ').map(function (w) { return '<span>' + w.split('').map(function () { var t = g.got[k++]; return '<i>' + (t == null ? '' : esc(g.tiles[t])) + '</i>'; }).join('') + '</span>'; }).join('') + '</div><div class="tiles">' + g.tiles.map(function (c, i) { return '<button data-tile="' + i + '"' + (g.got.indexOf(i) >= 0 ? ' disabled' : '') + '>' + esc(c) + '</button>'; }).join('') + '</div><div class="acts pad">' + btn('Undo', 'data-undo') + btn('Skip', 'data-skip') + '</div>';
   };
   function tile(i) {
@@ -224,14 +230,14 @@
   function len(ms) { var s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   P.first = function () {
     if (!live('first')) return intro('first', 'Two covers. Pick the one that came out first, or the longer song. One wrong answer ends it.');
-    A.theme(INFO.first[2]); var g = st;
-    return top('first') + '<p class="pad sub" style="margin:0">Streak: ' + g.score + '</p><h1 class="big mid pad" style="padding-top:10px;padding-bottom:18px">' + (g.long ? 'Which is longer?' : 'Which came first?') + '</h1><div class="grid two">' + g.two.map(function (x, i) { return '<button class="cov' + (g.pick === null ? '' : x.v === Math.max(g.two[0].v, g.two[1].v) ? ' win' : ' lose') + '" data-fpick="' + i + '"><img src="' + esc(x.r.art) + '" alt=""><b>' + esc(x.name) + '</b><i>' + (g.pick === null ? '&nbsp;' : g.long ? len(x.v) : new Date(-x.v).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })) + '</i></button>'; }).join('') + '</div>';
+    A.theme(); var g = st;
+    return top('first') + '<p class="pad sub" style="margin:0">Streak: ' + g.score + '</p><h1 class="big pad" style="padding-top:10px;padding-bottom:18px">' + (g.long ? 'Which is longer?' : 'Which came first?') + '</h1><div class="grid two">' + g.two.map(function (x, i) { return '<button class="cov' + (g.pick === null ? '' : x.v === Math.max(g.two[0].v, g.two[1].v) ? ' win' : ' lose') + '" data-fpick="' + i + '"><img src="' + esc(x.r.art) + '" alt=""><b>' + esc(x.name) + '</b><i>' + (g.pick === null ? '&nbsp;' : g.long ? len(x.v) : new Date(-x.v).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })) + '</i></button>'; }).join('') + '</div>';
   };
 
   // ================= Track order =================
   P.order = function () {
     if (!live('order')) return intro('order', 'You get one of my releases with its songs mixed up. Tap them in the right order.');
-    A.theme(INFO.order[2]); var g = st, d = g.done;
+    A.theme(); var g = st, d = g.done;
     return top('order') + '<div class="ordh"><img src="' + esc(g.r.art) + '" alt=""><div><h1 class="big small">' + esc(A.noFeat(g.r.title)) + '</h1><p class="sub">' + (d ? g.right + ' of ' + g.r.tracks.length + ' in the right spot' : 'Tap track ' + (g.got.length + 1)) + '</p></div></div><div class="list">' + g.mix.map(function (t, i) { var at = g.got.indexOf(i), ok = d && g.r.tracks[at] === t; return '<button class="row' + (at >= 0 && (!d || ok) ? ' on' : '') + '" data-ord="' + i + '"' + (d ? ' disabled' : '') + '><span class="n">' + (at >= 0 ? at + 1 : '') + '</span><span class="t"><b>' + esc(A.noFeat(t.title)) + '</b>' + (d && !ok ? '<i>Really track ' + (g.r.tracks.indexOf(t) + 1) + '</i>' : '') + '</span></button>'; }).join('') + '</div><div class="acts pad">' + (d ? btn('See your score', 'data-ordend', 1) : g.got.length ? btn('Undo', 'data-ordundo') : '') + '</div>';
   };
 

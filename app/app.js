@@ -19,8 +19,6 @@
   function len(ms) { var s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function clean(t) { return t.replace(/ - (Single|EP)$/, ''); }
   function noFeat(t) { return t.replace(/ [\(\[]feat\.[^\)\]]*[\)\]]/i, ''); }
-  // Blackletter capitals can't be read in a row, so big titles use one capital per word.
-  function big(t) { return t.replace(/[A-Z][A-Z']+/g, function (w) { return w[0] + w.slice(1).toLowerCase(); }); }
   function kind(r) { return / - EP$/.test(r.raw) ? 'EP' : / - Single$/.test(r.raw) ? 'Single' : 'Album'; }
   function key(t) { return noFeat(t).toLowerCase().replace(/[^a-z0-9$#]/g, ''); }
 
@@ -76,75 +74,45 @@
   function lum(h) { var c = [1, 3, 5].map(function (i) { var v = parseInt(h.substr(i, 2), 16) / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
   function colorOf(r) { return D.colors[r.id] || auto[r.id] || '#bcbbb8'; }
   var flood = '';
+  // One dark page everywhere. Only the Studio brings its own color.
+  var PAPER = '#0d0d0c', INK = '#dcd9d2';
   function theme(hex) {
-    flood = hex; var l = lum(hex), ink = (1.05 / (l + .05)) > ((l + .05) / .05) ? '#ffffff' : '#000000';
-    document.documentElement.style.setProperty('--flood', hex); document.documentElement.style.setProperty('--ink', ink);
-    native('bars', hex + (ink === '#000000' ? ' dark' : ' light'));
-    var m = $('meta[name=theme-color]'); if (m) m.content = hex;
-    halftone();
+    var c = hex === '#1d2327' ? hex : PAPER; if (c === flood) return; flood = c;
+    document.documentElement.style.setProperty('--flood', c); document.documentElement.style.setProperty('--ink', INK);
+    native('bars', c + ' light'); var m = $('meta[name=theme-color]'); if (m) m.content = c;
   }
-  function learn(r, im) {
-    if (D.colors[r.id] || auto[r.id]) return;
-    try {
-      var c = document.createElement('canvas'); c.width = c.height = 40; var x = c.getContext('2d'); x.drawImage(im, 0, 0, 40, 40);
-      var p = x.getImageData(0, 0, 40, 40).data, b = {}, best = null, i;
-      for (i = 0; i < p.length; i += 4) {
-        var mx = Math.max(p[i], p[i + 1], p[i + 2]), mn = Math.min(p[i], p[i + 1], p[i + 2]), k = [p[i] >> 5, p[i + 1] >> 5, p[i + 2] >> 5].join();
-        var q = b[k] = b[k] || { w: 0, n: 0, r: 0, g: 0, b: 0 }; q.w += .15 + (mx - mn) / 255 * (mx / 255); q.n++; q.r += p[i]; q.g += p[i + 1]; q.b += p[i + 2];
-      }
-      Object.keys(b).forEach(function (k) { if (!best || b[k].w > best.w) best = b[k]; });
-      auto[r.id] = '#' + [best.r, best.g, best.b].map(function (v) { return ('0' + Math.round(v / best.n).toString(16)).slice(-2); }).join('');
-      store('colors', auto); if (shown === r) theme(colorOf(r));
-    } catch (e) { }
-  }
-  // Cover dissolves into the page colour as real halftone dots: downwards on phones, sideways on computers.
-  function halftone() {
-    var c = $('.hero canvas'); if (!c) return;
-    var w = c.clientWidth, h = c.clientHeight, q = Math.min(3, window.devicePixelRatio || 1); c.width = w * q; c.height = h * q;
-    var x = c.getContext('2d'), s = 9, from = h * .52; x.scale(q, q); x.fillStyle = flood; x.beginPath();
-    if (matchMedia('(min-width:900px)').matches) { x.rotate(-Math.PI / 2); x.translate(-h, 0); var o = w; w = h; h = o; from = h * .6; }
-    for (var y = from, row = 0; y < h + s; y += s / 2, row++) {
-      var t = Math.min(1, (y - from) / (h - from - 14)), rad = t * t * s * .78 + t * 1.1;
-      for (var px = row % 2 ? s / 2 : 0; px < w + s; px += s) { x.moveTo(px + rad, y); x.arc(px, y, rad, 0, 7); }
-    }
-    x.fill();
-  }
-  window.addEventListener('resize', halftone);
-
   // ---- views ----
   var view = { tab: 'music', id: null }, shown = null, scNow = null;
-  function heroHTML(src, alt) { return '<div class="hero"><img' + (/^https:/.test(src) ? ' crossorigin="anonymous"' : '') + ' src="' + esc(src) + '" alt="' + esc(alt) + '"><canvas aria-hidden="true"></canvas></div>'; }
+  // A picture the way a cheap camera takes it: film grain, and the date burned into the corner.
+  function stamp(d) { var p = String(d).split('-'); return p.length === 3 ? "'" + p[0].slice(2) + ' ' + +p[1] + ' ' + +p[2] : d; }
+  function photo(src, mark, alt, cls) { return '<span class="ph' + (cls ? ' ' + cls : '') + '"><img loading="lazy"' + (/^https:/.test(src) ? ' crossorigin="anonymous"' : '') + ' src="' + esc(src) + '" alt="' + esc(alt || '') + '">' + (mark ? '<u aria-hidden="true">' + esc(mark) + '</u>' : '') + '</span>'; }
+  // Pages with nothing on them yet still show something.
+  function none(cover, title, sub, btn) { var t = new Date(); return '<div class="none">' + photo('covers/' + cover + '.jpg', stamp(t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate())) + '<p><b>' + title + '</b>' + (sub || '') + '</p>' + (btn ? '<div class="acts">' + btn + '</div>' : '') + '</div>'; }
+  App.photo = photo; App.none = none; App.stamp = stamp;
+  App.beside = function (cover, html) { return '<div class="side"><div>' + html + '</div>' + photo('covers/' + cover + '.jpg') + '</div>'; };
   function releaseHTML(r) {
-    var t = noFeat(r.title), n = t.length, others = r.artist === 'tempted2die' ? '' : r.artist;
-    return '<section class="rel">' + heroHTML(r.art, r.title + ' cover art') + '<div class="info"><div class="head"><h1 class="big' + (n > 22 ? ' small' : n > 12 ? ' mid' : '') + '" aria-label="' + esc(t) + '">' + esc(big(t)) + '</h1>' +
+    var t = noFeat(r.title), others = r.artist === 'tempted2die' ? '' : r.artist;
+    return '<section class="rel">' + photo(r.art, stamp(r.date), r.title + ' cover art') + '<div class="info"><div class="head"><h1 class="big">' + esc(t) + '</h1>' +
       '<p class="sub">' + (others ? esc(others) + '<br>' : '') + kind(r) + ', ' + date(r.date) + '</p>' +
-      '<div class="acts"><button class="btn fill" data-playall="' + r.id + '">' + svg('play') + (r.tracks.length > 1 ? 'Play previews' : 'Play preview') + '</button>' +
+      '<div class="acts"><button class="btn fill" data-playall="' + r.id + '">' + (r.tracks.length > 1 ? 'Play previews' : 'Play preview') + '</button>' +
       '<button class="btn" data-spotify="' + r.id + '">Spotify</button><button class="btn" data-url="https://music.apple.com/us/album/' + r.id + '">Apple Music</button></div></div>' +
-      (r.own ? '' : '<p class="note" style="margin-top:12px">' + (r.tracks.length === 1 ? 'The song tempted2die is on:' : 'The ' + r.tracks.length + ' songs tempted2die is on:') + '</p>') +
-      '<div class="list">' + r.tracks.map(function (t, i) {
+      '<div class="list">' + (r.own ? '' : '<p class="note" style="padding-bottom:4px">' + (r.tracks.length === 1 ? 'The song tempted2die is on' : 'The ' + r.tracks.length + ' songs tempted2die is on') + '</p>') + r.tracks.map(function (t, i) {
         var f = full[key(t.title)], on = now && now.r.id === r.id && now.i === i;
         return '<div class="row' + (on ? ' on' : '') + '" data-tr="' + r.id + ':' + i + '"><button class="go" data-play="' + r.id + ':' + i + '" aria-label="Play preview of ' + esc(t.title) + '"><span class="n">' + (on ? svg(audio.paused ? 'play' : 'pause') : t.no) + '</span><span class="t"><b>' + esc(t.title) + '</b></span></button>' +
           (f ? '<button class="full" data-full="' + f + '">Full song</button>' : '') + '<span class="d">' + len(t.ms) + '</span></div>';
       }).join('') + '</div></div></section>';
   }
-  function year(r) { return r.date.slice(0, 4); }
   function music() {
-    var own = releases.filter(function (r) { return r.own; }), feat = releases.filter(function (r) { return !r.own; });
-    var r = view.id ? find(view.id) : own[0]; shown = r; theme(colorOf(r));
-    var h = view.id ? '<div class="top"><button data-back>' + svg('back') + 'All releases</button></div>' : '<div class="top home"><span class="mark">tempted2die</span></div>';
-    h += releaseHTML(r);
-    if (view.id) return h;
-    h += '<div style="height:26px"></div>' + row('Full songs on SoundCloud', 'Every upload, start to finish', 'data-go="sound:"', 'wave');
-    return h + '<h2>Releases</h2><div class="grid">' + own.slice(1).map(function (r) {
-      return '<button class="cov" data-rel="' + r.id + '"><img loading="lazy" src="' + esc(r.art) + '" alt=""><b>' + esc(noFeat(r.title)) + '</b><i>' + kind(r) + ', ' + year(r) + '</i></button>';
-    }).join('') + '</div><h2>Featured on</h2><div class="cols">' + feat.map(function (r) {
-      return '<button class="row" data-rel="' + r.id + '"><img loading="lazy" src="' + esc(r.art) + '" alt=""><span class="t"><b>' + esc(noFeat(r.title)) + '</b><i>' + esc(r.artist) + ', ' + year(r) + '</i></span></button>';
-    }).join('') + '</div>';
+    var own = releases.filter(function (r) { return r.own; }), r = view.id ? find(view.id) : own[0]; shown = r; theme();
+    if (view.id) return '<div class="top"><button data-back>' + svg('back') + 'All releases</button></div><div class="one">' + releaseHTML(r) + '</div>';
+    // Everything he's on, newest first, like flipping back through a camera.
+    var roll = [[], []]; releases.filter(function (q) { return q !== r; }).forEach(function (q, i) { roll[i % 2].push('<button class="cov" data-rel="' + q.id + '">' + photo(q.art, stamp(q.date)) + '<b>' + esc(noFeat(q.title)) + '</b>' + (q.artist === 'tempted2die' ? '' : '<i>' + esc(q.artist) + '</i>') + '</button>'); });
+    return '<div class="top home"><span class="logo">tempted2die</span></div><div class="home">' + releaseHTML(r).replace('</div></section>', '<div style="height:12px" class="hide-l"></div>' + row('Full songs on SoundCloud', 'Every upload, start to finish', 'data-go="sound:"') + '</div></section>') + '<div class="roll"><div>' + roll[0].join('') + '</div><div>' + roll[1].join('') + '</div></div></div>';
   }
   function scSplit(t) { var m = t.match(/^(.*?) \((prod\. .*|feat\. .*)\)$/i); return m ? [m[1], m[2]] : [t, '']; }
-  function scSrc(path, play) { return 'https://w.soundcloud.com/player/?url=' + encodeURIComponent('https://soundcloud.com/tempted2diee' + (path ? '/' + path : '')) + '&color=%23000000&auto_play=' + !!play + '&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false&visual=false'; }
+  function scSrc(path, play) { return 'https://w.soundcloud.com/player/?url=' + encodeURIComponent('https://soundcloud.com/tempted2diee' + (path ? '/' + path : '')) + '&color=%23ff9a4a&auto_play=' + !!play + '&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false&visual=false'; }
   function sound() {
-    shown = null; theme('#d3d3d8'); var y = '';
+    shown = null; theme(); var y = '';
     return '<div class="top"><span class="mark">SoundCloud</span><button data-url="https://soundcloud.com/tempted2diee">Follow</button></div>' +
       '<p class="note">Full songs, including uploads that aren\'t on Apple Music. Pick one, or press play for the newest.</p>' +
       '<div class="sc"><p>' + (navigator.onLine ? 'Loading the player' : 'You\'re offline. Connect to play full songs.') + '</p>' + (navigator.onLine ? '<iframe id="scf" allow="autoplay; encrypted-media" title="SoundCloud player" src="' + esc(scSrc(scNow, App.scPlay)) + '"></iframe>' : '') + '</div>' +
@@ -167,40 +135,38 @@
     }).catch(function () { vidJob = false; });
   }
   function beats() {
-    shown = null; theme('#ea6a24'); goVideos();
+    shown = null; theme(); goVideos();
     return '<div class="top"><button data-back>' + svg('back') + '<span class="mark">Beats</span></button><button data-url="https://www.youtube.com/@tempted2die?sub_confirmation=1">Subscribe</button></div>' +
       '<p class="note" style="padding-bottom:20px">Beats and remixes from the YouTube channel. Using one? Put “(prod. tempted2die)” in your title.</p><div class="vids">' +
       videos.map(function (v) {
         return '<button class="vid" data-url="https://www.youtube.com/watch?v=' + v[0] + '"><div><img loading="lazy" alt="" src="' + esc(img('https://i.ytimg.com/vi/' + v[0] + '/hqdefault.jpg')) + '">' + (v[2] ? '<span>' + v[2] + '</span>' : '') + '</div><b>' + esc(v[1].replace(/ \(prod\. tempted2die\)/i, '')) + '</b></button>';
       }).join('') + '</div>';
   }
-  function row(title, sub, attr, icon) { return '<button class="row" ' + attr + '><span class="t"><b>' + esc(title) + '</b>' + (sub ? '<i>' + esc(sub) + '</i>' : '') + '</span>' + (icon ? svg(icon) : '') + '</button>'; }
+  function row(title, sub, attr) { return '<button class="row" ' + attr + '><span class="t"><b>' + esc(title) + '</b>' + (sub ? '<i>' + esc(sub) + '</i>' : '') + '</span></button>'; }
   function more() {
-    shown = null; theme('#000000'); var on = native('notify-state') === '1';
-    return '<section class="rel">' + heroHTML('portrait.jpg', 'Portrait of tempted2die') + '<div class="info"><div class="head"><h1 class="big mid">tempted2die</h1><p class="sub">' + esc(D.bio) + '</p></div><div class="list" style="margin-top:28px">' +
+    shown = null; theme(); var on = native('notify-state') === '1';
+    return '<div class="top home"><span class="logo">tempted2die</span></div><div class="one"><section class="rel">' + photo('portrait.jpg', '', 'Portrait of tempted2die') + '<div class="info"><div class="head"><h1 class="big">tempted2die</h1><p class="sub">' + esc(D.bio) + '</p></div><div class="list" style="margin-top:22px">' +
       (App.accountRow ? App.accountRow() : '') +
       (inApp ? '<button class="row" role="switch" data-notify aria-checked="' + on + '"><span class="t"><b>Notify me about new ' + (App.online ? 'drops and releases' : 'releases') + '</b><i>Checks a few times a day</i></span><span class="tog"></span></button>' : '') +
-      (inApp || standalone() ? '' : /Android/.test(navigator.userAgent) ? row('Get the Android app', 'Adds notifications and wallpapers', 'data-url="' + D.site + '"', 'link') : row(IOS ? 'Add to your Home Screen' : 'Install on this computer', 'Opens in its own window, like an app', 'data-go="more:install"')) + '</div></div></section>' +
-      '<h2>For fans</h2><div class="cols">' + row('Beats', 'Type beats and remixes from YouTube', 'data-go="more:beats"') + row('Wallpapers', 'Any cover, for your phone or computer', 'data-go="more:wall"') +
-      row('Who\'s on the records', 'Everyone he\'s made songs with', 'data-go="more:crew"') + '</div>' +
-      '<h2>Follow</h2><div class="cols">' + D.links.map(function (l) { return row(l[0], '', 'data-url="' + l[1] + '"', 'link'); }).join('') +
-      row('Business inquiries', D.email, 'data-url="mailto:' + D.email + '"', 'link') + row('Share tempted2die', '', 'data-share') + '</div>' +
-      '<p class="note" style="padding-top:22px">Previews are 30 seconds long and come from Apple Music. The SoundCloud player follows SoundCloud\'s privacy policy.' + (App.online ? ' Accounts store your email, username and what you post. You can delete all of it from your account page.' : '') + '</p>';
+      (inApp || standalone() ? '' : /Android/.test(navigator.userAgent) ? row('Get the Android app', 'Adds notifications and wallpapers', 'data-url="' + D.site + '"') : row(IOS ? 'Add to your Home Screen' : 'Install on this computer', 'Opens in its own window, like an app', 'data-go="more:install"')) + '<div style="height:22px"></div><div class="links">' + D.links.map(function (l) { return row(l[0], '', 'data-url="' + l[1] + '"'); }).join('') +
+      row('Business inquiries', D.email, 'data-url="mailto:' + D.email + '"') + row('Share tempted2die', '', 'data-share') + '</div></div></div></section></div>' +
+      '<h2>For fans</h2><div class="photos three">' + [['beats', 1787730620, 'Beats', 'Type beats and remixes from YouTube'], ['wall', 6766393613, 'Wallpapers', 'Any cover, for your phone or computer'], ['crew', 1857955230, 'Who\'s on the records', 'Everyone he\'s made songs with']].map(function (q) { return '<button class="cov" data-go="more:' + q[0] + '">' + photo('covers/' + q[1] + '.jpg') + '<b>' + q[2] + '</b><i>' + q[3] + '</i></button>'; }).join('') + '</div>' +
+      '<p class="note" style="padding-top:28px">Previews are 30 seconds long and come from Apple Music. The SoundCloud player follows SoundCloud\'s privacy policy.' + (App.online ? ' Accounts store your email, username and what you post. You can delete all of it from your account page.' : '') + '</p>';
   }
   function standalone() { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; }
   var IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1), installer = null;
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installer = e; if (view.id === 'install') render(true); });
   window.addEventListener('appinstalled', function () { installer = null; toast('Installed. Open it like any other app.'); });
   function installPage() {
-    theme('#4a55d6');
-    if (!IOS) return topBack() + '<h1 class="big mid pad" style="padding-bottom:18px">Install on this computer</h1><p class="pad sub" style="margin-top:0">It gets its own window and icon. Nothing else is added to your computer, and you can remove it like any other app.</p>' +
-      (installer ? '<div class="acts pad"><button class="btn fill" data-install>Install</button></div>' : '<div class="reply" style="margin-top:22px;padding-top:14px"><b style="font-size:18px">Chrome or Edge</b><p style="margin-top:4px">Click the install icon at the right end of the address bar, or open the browser menu and look for “Install”.</p></div><div class="reply" style="padding-top:14px"><b style="font-size:18px">Safari on a Mac</b><p style="margin-top:4px">Choose File, then “Add to Dock”.</p></div><div class="reply" style="padding-top:14px"><b style="font-size:18px">Any other browser</b><p style="margin-top:4px">Bookmark this page. Everything works right here in the tab.</p></div>');
-    return topBack() + '<h1 class="big mid pad" style="padding-bottom:18px">Add it to your Home Screen</h1>' + [
+    theme();
+    if (!IOS) return topBack() + '<h1 class="big pad" style="padding-bottom:18px">Install on this computer</h1><p class="pad sub" style="margin-top:0">It gets its own window and icon. Nothing else is added to your computer, and you can remove it like any other app.</p>' +
+      (installer ? '<div class="acts pad"><button class="btn fill" data-install>Install</button></div>' : '<div class="reply" style="margin-top:22px;padding-top:14px"><b>Chrome or Edge</b><p style="margin-top:4px">Click the install icon at the right end of the address bar, or open the browser menu and look for “Install”.</p></div><div class="reply" style="padding-top:14px"><b>Safari on a Mac</b><p style="margin-top:4px">Choose File, then “Add to Dock”.</p></div><div class="reply" style="padding-top:14px"><b>Any other browser</b><p style="margin-top:4px">Bookmark this page. Everything works right here in the tab.</p></div>');
+    return topBack() + '<h1 class="big pad" style="padding-bottom:18px">Add it to your Home Screen</h1>' + [
       ['Open this page in Safari', 'On an iPhone, links from other apps can open in a mini browser that can\'t do this.'],
       ['Tap Share', 'The square with an arrow pointing up. On newer iPhones it may be behind the three dots.'],
       ['Tap “Add to Home Screen”', 'Scroll down the list if you don\'t see it, then tap Add.'],
       ['Open tempted2die from your Home Screen', 'Log in there. It doesn\'t share your login with Safari.']
-    ].map(function (s, i) { return '<div class="reply" style="padding-top:14px"><b style="font-size:18px">' + (i + 1) + '. ' + s[0] + '</b><p style="margin-top:4px">' + s[1] + '</p></div>'; }).join('');
+    ].map(function (s, i) { return '<div class="reply" style="padding-top:14px"><b>' + (i + 1) + '. ' + s[0] + '</b><p style="margin-top:4px">' + s[1] + '</p></div>'; }).join('');
   }
   function topBack(label) { return '<div class="top"><button data-back>' + svg('back') + esc(label || 'Back') + '</button></div>'; }
   var V = { music: music, sound: sound, more: function () { return view.id && App.pages[view.id] ? App.pages[view.id]() : view.id === 'beats' ? beats() : more(); } };
@@ -211,10 +177,9 @@
     if (App.leave) { App.leave(); App.leave = null; }
     $('#app').innerHTML = V[view.tab](view.id); $('#app').dataset.v = view.tab + (view.id && view.tab !== 'music' ? '-page' : '');
     var nav = $('#nav'); nav.style.gridTemplateColumns = 'repeat(' + TABS.filter(function (t) { return !t[3]; }).length + ',1fr)';
-    nav.innerHTML = TABS.map(function (n) { var in_ = view.tab === 'play' && view.id === 'maker'; return '<button ' + (n[4] ? 'data-go="' + n[4] + '"' : 'data-tab="' + n[0] + '"') + (n[3] ? ' class="wide"' : '') + ((in_ ? n[0] === 'studio' : n[0] === view.tab) || (n[0] === 'music' && view.tab === 'sound' && innerWidth < 900) ? ' aria-current="page"' : '') + '>' + svg(n[2]) + n[1] + '</button>'; }).join('');
-    halftone(); mini(); window.scrollTo(0, y);
+    nav.innerHTML = TABS.map(function (n) { var in_ = view.tab === 'play' && view.id === 'maker'; return '<button ' + (n[4] ? 'data-go="' + n[4] + '"' : 'data-tab="' + n[0] + '"') + (n[3] ? ' class="wide"' : '') + ((in_ ? n[0] === 'studio' : n[0] === view.tab) || (n[0] === 'music' && view.tab === 'sound' && innerWidth < 900) ? ' aria-current="page"' : '') + '>' + n[1] + '</button>'; }).join('');
+    mini(); window.scrollTo(0, y);
     if (App.after) { var f = App.after; App.after = null; f(); }
-    if (shown) { var im = $('.hero img'), r = shown; if (im.complete) learn(r, im); else im.onload = function () { learn(r, im); }; }
   }
   // Android keeps its own back stack. In a browser, the browser's back button does that job.
   function state(y) { return { tab: view.tab, id: view.id, y: y || 0 }; }

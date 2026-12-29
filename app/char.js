@@ -117,7 +117,7 @@
   var memo = {};
   A.char = {
     WHO: WHO, HOOD: HOOD, HAIR: HAIR, STYLE: STYLE, EYES: EYES, GEAR: GEAR, SLOTS: SLOTS, clean: clean, guess: guess, draw: draw,
-    face: function (look, name) { var l = clean(look || guess(name)), k = JSON.stringify(l); return memo[k] || (memo[k] = draw(l, { cls: 'ava', flat: '#fff' })); },
+    face: function (look, name) { var l = clean(look || guess(name)), k = JSON.stringify(l); return memo[k] || (memo[k] = draw(l, { cls: 'ava', flat: '#24231f' })); },
     picture: function (look) { return 'data:image/svg+xml,' + encodeURIComponent(draw(look, { bare: true, size: 240 })); }
   };
 })();
