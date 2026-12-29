@@ -95,8 +95,8 @@
       if (y < -40 || y > h + 40) return; x.globalAlpha = n.hit === 2 ? .25 : 1; x.fillStyle = COL[n.lane]; x.beginPath(); x.arc(cx, y, R, 0, 7); x.fill(); x.fillStyle = '#000'; x.beginPath(); x.arc(cx, y, R * .42, 0, 7); x.fill(); x.globalAlpha = 1;
     });
     x.textAlign = 'center'; x.fillStyle = '#fff'; if (t < 0) { x.font = '90px Jacquard'; x.fillText(Math.ceil(-t), w / 2, h * .42); }
-    else { if (ac.currentTime - g.wordAt < .5) { x.font = '44px Jacquard'; x.fillText(g.word, w / 2, h * .3); } if (g.combo > 4) { x.font = '700 20px Archivo'; x.fillText(g.combo + ' in a row', w / 2, h * .3 + 34); } }
-    if (matchMedia('(hover:hover)').matches) { x.font = '700 16px Archivo'; x.fillStyle = '#aaa'; for (i = 0; i < 4; i++) x.fillText(KEYS[i].toUpperCase(), (i + .5) * lw, h - 16); }
+    else { if (ac.currentTime - g.wordAt < .5) { x.font = '44px Jacquard'; x.fillText(g.word, w / 2, h * .3); } if (g.combo > 4) { x.font = '480 20px "Mona Sans", "Segoe UI", sans-serif'; x.fillText(g.combo + ' in a row', w / 2, h * .3 + 34); } }
+    if (matchMedia('(hover:hover)').matches) { x.font = '480 16px "Mona Sans", "Segoe UI", sans-serif'; x.fillStyle = '#aaa'; for (i = 0; i < 4; i++) x.fillText(KEYS[i].toUpperCase(), (i + .5) * lw, h - 16); }
     x.fillStyle = '#fff'; x.fillRect(0, 0, w * Math.max(0, t / g.buf.duration), 4);
   }
   P.hits = function () {
@@ -159,8 +159,8 @@
       else if (o.k === 'barrel') { x.fillStyle = '#ff6a1a'; x.fillRect(o.x, b - 19, 14, 19); x.fillStyle = '#fff'; x.fillRect(o.x, b - 15, 14, 3); x.fillRect(o.x, b - 8, 14, 3); }
       else { x.fillStyle = '#111'; x.fillRect(o.x, b - 27, 17, 27); x.strokeStyle = '#fff'; x.lineWidth = 1; x.strokeRect(o.x + .5, b - 26.5, 16, 26); ell(x, '#555', o.x + 8.5, b - 19, 5, 5); ell(x, '#555', o.x + 8.5, b - 8, 5, 5); }
     });
-    drawRat(x, 46, G - g.y, g.y > 1, g.t, g.img); x.fillStyle = ink; x.textAlign = 'left'; x.font = '26px Jacquard'; x.fillText(P.score(), 10, 28); x.textAlign = 'right'; x.font = '700 8px Archivo'; x.fillText(A.noFeat(r.title), W - 10, 20);
-    if (g.m < 14) { x.textAlign = 'center'; x.font = '700 10px Archivo'; x.fillText('Tap to jump. Tap again in the air.', W / 2, 60); }
+    drawRat(x, 46, G - g.y, g.y > 1, g.t, g.img); x.fillStyle = ink; x.textAlign = 'left'; x.font = '26px Jacquard'; x.fillText(P.score(), 10, 28); x.textAlign = 'right'; x.font = '480 8px "Mona Sans", "Segoe UI", sans-serif'; x.fillText(A.noFeat(r.title), W - 10, 20);
+    if (g.m < 14) { x.textAlign = 'center'; x.font = '480 10px "Mona Sans", "Segoe UI", sans-serif'; x.fillText('Tap to jump. Tap again in the air.', W / 2, 60); }
     if (g.dead) { if (!g.end) g.end = now; if (now - g.end > 700) { tune.pause(); var s = P.score(); over(s, s.toLocaleString() + ' points'); return; } }
     raf = requestAnimationFrame(ratDraw);
   }

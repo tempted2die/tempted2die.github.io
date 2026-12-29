@@ -127,7 +127,7 @@
   var OD = { eq: { hp: 20, lo: 0, mid: 0, mf: 1600, hi: 0, lp: 20000 }, comp: { amt: .5 }, limit: { gain: 0 }, dist: { amt: .4, t: 'soft' }, crush: { amt: .4 }, filt: { t: 'lowpass', fc: 2000, fq: 1 }, chor: { amt: .5, rate: .7 }, dbl: { amt: .6 }, delay: { amt: .3, dT: 3, dF: .35 }, verb: { amt: .3, room: 1.8 }, wide: { w: 1.4 }, gate: { gate: .3 } };
   E.old = function (k, o) { var v = ex(OD[k] || {}, o), n = E.OLDK[k] || k, z = E.slot(n, E.OLDFX[k] ? E.OLDFX[k](v) : null); if (!E.OLDFX[k]) E.FX[n].p.forEach(function (q) { if (v[q[0]] !== undefined) z[q[0]] = v[q[0]]; }); return E.cleanSlot(z); };
   E.strip = function () { return { lg: 0, lf: 110, mg: 0, mf: 1200, mq: .8, hg: 0, hf: 8000, sep: 0, inv: 0, swap: 0 }; };
-  E.ins = function (i) { var b = i - E.BUS, z = { n: i === 0 ? 'Master' : b >= 0 ? E.BUSN[b] : i >= E.VOC && i < E.VOC + 5 ? ['Main 1', 'Main 2', 'Main 3', 'Adlib 1', 'Adlib 2'][i - E.VOC] : 'Insert ' + i, vol: .8, pan: 0, mu: 0, so: 0, fx: [], to: i ? [[0, 1, 0]] : [], st: E.strip(), dl: 0, col: 0 }; if (b === 3) z.fx = [E.slot('verb', null, 'Send, all wet')]; if (b === 4) z.fx = [E.slot('delay', null, 'Send, all wet')]; return z; };
+  E.ins = function (i) { return { n: i ? 'Insert ' + i : 'Master', vol: .8, pan: 0, mu: 0, so: 0, fx: [], to: i ? [[0, 1, 0]] : [], st: E.strip(), dl: 0, col: 0 }; };
   // Would sending "from" into "to" make a loop?
   E.loops = function (p, from, to) { if (from === to || !from) return true; var seen = {}, l = [to]; while (l.length) { var k = l.pop(); if (k === from) return true; if (seen[k]) continue; seen[k] = 1; (p.ins[k].to || []).forEach(function (e) { l.push(e[0]); }); } return false; };
   // Which sounds stop each other. 1: closed hat, 2: open hat, 3: an 808, stops every other 808, 4: only stops itself, 5: switched off, 0: nothing.
@@ -138,7 +138,7 @@
   E.pat = function (n, chs) { var t = []; while (t.length < chs) t.push([]); return { n: n, len: 16, t: t }; };
   E.fresh = function () {
     var p = { v: 2, fxv: 2, id: E.uid(), name: 'New song', bpm: 140, swing: 0, key: 0, scale: 'minor', ch: ['Kick', 'Clap', 'Hat', 'Snare'].map(function (g) { return E.stockOf(g); }).map(function (q, i) { return E.drumCh(q, i + 1); }), ins: [], pats: [E.pat('Pattern 1', 4)], clips: [], trk: [] }, i; p.ch[2].n = 'Hat';
-    for (i = 0; i <= E.INS; i++) p.ins.push(E.ins(i)); p.ins[0].fx = [E.slot('limit', { gain: 0, ceil: -.5 })]; p.ch.forEach(function (c) { p.ins[c.ins].n = c.n; p.ins[c.ins].to = [[E.BUS, 1, 0]]; }); for (i = E.VOC; i < E.VOC + 5; i++) { p.ins[i].fx = [E.slot('ngate', { gate: .2 }), E.slot('eq', i < E.VOC + 3 ? {} : { f1: 200 }, 'Vocal, clear'), E.slot('comp', null, 'Vocal, steady')]; p.ins[i].to = [[E.BUS + 1, 1, 0]]; if (i > E.VOC) p.ins[i].pan = [0, -.35, .35, -.5, .5][i - E.VOC]; }
+    for (i = 0; i <= E.INS; i++) p.ins.push(E.ins(i)); p.ch.forEach(function (c) { p.ins[c.ins].n = c.n; }); // the mixer starts empty: no effects, everything straight to the master
     for (i = 0; i < E.TRK; i++) p.trk.push({ n: '', mu: 0 }); return p;
   };
   // Every pattern is as long as its notes need, rounded up to a bar.
@@ -228,7 +228,7 @@
   function table(c, w) { var m = waves && waves.get(c); if (!m) { m = {}; if (waves) waves.set(c, m); } if (m['t' + w]) return m['t' + w]; var h = E.WAVES[w][1], re = new Float32Array(h.length + 1), im = new Float32Array(h.length + 1); h.forEach(function (v, i) { im[i + 1] = v; }); return m['t' + w] = c.createPeriodicWave(re, im, { disableNormalization: false }); }
   // ================= effects =================
   // They live in dsp.js, on the audio thread. A context has to load that file once before it can use them.
-  E.DSP = 'dsp.js?v=24';
+  E.DSP = 'dsp.js?v=25';
   E.ready = function (c) { if (c._fx) return c._fx; if (!c.audioWorklet || !window.AudioWorkletNode) return c._fx = Promise.resolve(false); var ok = function () { return c._ok = true; }; return c._fx = c.audioWorklet.addModule(E.DSP).then(ok).catch(function () { // inside the Android app the audio thread can't fetch files itself, so hand it the code
     return fetch(E.DSP).then(function (r) { return r.text(); }).then(function (t) { return c.audioWorklet.addModule(E.DSPB = E.DSPB || URL.createObjectURL(new Blob([t], { type: 'application/javascript' }))); }).then(ok); }).catch(function () { return false; }); };
   function wob(c, add, hzv, amt, param, type) { var o = add(c.createOscillator(), 1), g = add(gain(c, amt)); if (type) o.type = type; o.frequency.value = hzv; o.connect(g); if (param) g.connect(param); o.start(); return g; }

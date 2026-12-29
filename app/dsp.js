@@ -156,7 +156,7 @@ FX.gross = class {
 };
 // Gasifier: swells a sound up. More low belly, quiet parts pumped up, air on top, sides pushed out. At zero it changes nothing.
 FX.gas = class {
-  constructor() { this.bd = new Biquad().set('bp', 200, .7); this.sh = new Biquad().set('hp', 260, .7071); this.l = new Line(.05); this.bf = new Svf(); this.g = new Smooth(25); this.o = new Smooth(25); this.lo = this.l2 = 0; this.hz = [0, 0]; this.e = this.f0 = this.s0 = this.up = this.p = this.nb = this.pos = 0; this.ri = this.ro = 1e-6; this.k = 1; this.att = coef(4); this.rel = coef(160); this.uc = coef(35); this.kc = coef(700); this.ec = coef(120); this.lc = 1 - Math.exp(-TAU * 95 / SR); this.hc = 1 - Math.exp(-TAU * 6500 / SR); }
+  constructor() { this.bd = new Biquad().set('bp', 200, .7); this.sh = new Biquad().set('hp', 260, .7071); this.l = new Line(.05); this.bf = new Svf(); this.hx = new Split(); this.hx.set(150); this.hl = new Line(.05); this.hr = new Line(.05); this.hd = new Smooth(60); this.hs = new Smooth(60); this.hb = new Smooth(60); this.g = new Smooth(25); this.o = new Smooth(25); this.lo = this.l2 = 0; this.hz = [0, 0]; this.e = this.f0 = this.s0 = this.up = this.p = this.nb = this.pos = 0; this.ri = this.ro = 1e-6; this.k = 1; this.att = coef(4); this.rel = coef(160); this.uc = coef(35); this.kc = coef(700); this.ec = coef(120); this.lc = 1 - Math.exp(-TAU * 95 / SR); this.hc = 1 - Math.exp(-TAU * 6500 / SR); }
   set(v) { this.v = v; this.out = dB(v.out); }
   run(L, R, n) {
     const v = this.v, soft = x => { const a = Math.abs(x); return a < .55 ? x : Math.sign(x) * (.55 + .4 * Math.tanh((a - .55) / .4)); }, hz = this.hz;
@@ -168,7 +168,9 @@ FX.gas = class {
       let burp = 0; if (v.burp > .001) { this.f0 = x > this.f0 ? x : x + (this.f0 - x) * .9992; const hit = x > this.s0 * 1.6 + .02; this.s0 = x + (this.s0 - x) * (x > this.s0 ? .995 : .9996); this.nb = hit ? 1 : this.nb * this.ec; if ((j & 15) === 0) this.bf.set(85 + 330 * this.nb, 5); this.bf.run(Math.tanh(mid * 3), 0); burp = this.bf.bp * 2.2 * g * v.burp * Math.min(1, this.f0 * 3); }
       const one = c => { const s = c ? r : l; hz[c] += (s - hz[c]) * this.hc; const h = (s - hz[c]) * p, w = s * p + low + body + (h * 1.2 + .25 * Math.tanh(h * 5)) * a + burp + (c ? -sd : sd); return lerp(w, soft(w), Math.min(1, g * 8)); }, y0 = one(0), y1 = one(1);
       const q0 = (l * l + r * r) * .5, q = (y0 * y0 + y1 * y1) * .5; this.ri = q0 + (this.ri - q0) * this.kc; this.ro = q + (this.ro - q) * this.kc; this.k += ((v.same ? clamp(Math.sqrt((this.ri + 1e-9) / (this.ro + 1e-9)), .1, 1.5) : 1) - this.k) * .0003;
-      L[j] = y0 * this.k * out; R[j] = y1 * this.k * out;
+      let a0 = y0 * this.k, a1 = y1 * this.k; const D = this.hd.to(Math.round(v.haas * SR / 1000)), sd_ = this.hs.to(v.hside ? 1 : 0), bs = this.hb.to(v.hbass); this.hx.run(a0, 0); const l0 = this.hx.lo, h0 = this.hx.hi; this.hx.run(a1, 1); const l1 = this.hx.lo, h1 = this.hx.hi; this.hl.put(h0 + l0 * (1 - bs)); this.hr.put(h1 + l1 * (1 - bs));
+      if (D > .5) { const am = Math.min(1, (D - .5) / 40); a0 += (this.hl.get(D * (1 - sd_)) + l0 * bs - a0) * am; a1 += (this.hr.get(D * sd_) + l1 * bs - a1) * am; } // Haas: one ear hears it a few milliseconds later, lows stay in the middle
+      L[j] = a0 * out; R[j] = a1 * out;
     }
     this.pos = this.g.v;
   }
