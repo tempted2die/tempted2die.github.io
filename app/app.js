@@ -115,7 +115,7 @@
     shown = null; theme(); var y = '';
     return '<div class="top"><span class="mark">SoundCloud</span><button data-url="https://soundcloud.com/tempted2diee">Follow</button></div>' +
       '<p class="note">Full songs, including uploads that aren\'t on Apple Music. Pick one, or press play for the newest.</p>' +
-      '<div class="sc"><p>' + (navigator.onLine ? 'Loading the player' : 'You\'re offline. Connect to play full songs.') + '</p>' + (navigator.onLine ? '<iframe id="scf" allow="autoplay; encrypted-media" title="SoundCloud player" src="' + esc(scSrc(scNow, App.scPlay)) + '"></iframe>' : '') + '</div>' +
+      '<div class="sc"><p>' + (navigator.onLine ? 'Loading the player' : 'You\'re offline. Connect to play full songs.') + '</p>' + (navigator.onLine ? '<iframe id="scf" allow="autoplay; encrypted-media" title="SoundCloud player" src="' + esc(scSrc(scNow || D.soundcloud[0][0], App.scPlay)) + '"></iframe>' : '') + '</div>' +
       D.soundcloud.map(function (s) {
         var p = scSplit(s[1]), yy = s[2].slice(0, 4), h = yy !== y ? '<h2>' + yy + '</h2>' : ''; y = yy;
         return h + '<button class="row' + (scNow === s[0] ? ' on' : '') + '" data-sc="' + s[0] + '"><span class="t"><b>' + esc(p[0]) + '</b><i>' + esc(p[1]) + '</i></span><span class="d">' + new Date(s[2] + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + '</span></button>';
