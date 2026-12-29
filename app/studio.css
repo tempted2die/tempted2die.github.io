@@ -285,3 +285,5 @@ body:has(#studio){padding-bottom:0!important}body:has(#studio) nav,body:has(#stu
 }
 #studio .tempo output{white-space:nowrap}#studio .tempo output small{display:inline!important;margin:0;padding:0;opacity:.85;color:inherit}
 @media(max-width:899px){#studio .pva{display:none}}
+@media(min-width:900px) and (max-width:1400px){.hin{flex:1 1 90px!important;min-width:90px!important}#sslide{width:110px}#studio .mon{min-width:90px!important}#cpu{min-width:0}#studio .mbb{padding:0 4px!important;font-size:13px!important}#spat{width:128px!important}#studio .sg .ic{width:29px}.sbar{gap:5px 8px!important}#spos{width:112px!important}}
+@media(min-width:900px) and (max-width:1100px){.mon{display:none!important}#sslide{width:70px}}
