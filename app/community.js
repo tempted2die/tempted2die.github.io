@@ -359,7 +359,7 @@
   var plainMore = A.V.more;
   A.V.more = function (id) { var m = /^dm(\d+)$/.exec(id || ''); return m ? dm(m[1]) : plainMore(id); };
 
-  function loggedIn() { return rpc('me').then(function (m) { setMe(m); if (!m) { A.go('more', 'signup'); return; } A.toast('Logged in as ' + m.username + '.'); A.go('drops', null, true); }); }
+  function loggedIn() { return rpc('me').then(function (m) { setMe(m); if (!m) { A.go('more', 'signup'); return; } A.toast('Logged in as ' + m.username + '.'); if (A.store('jam-code')) A.go('play', 'maker'); else A.go('drops', null, true); }); }
 
   // ---- forms ----
   var FORMS = {
