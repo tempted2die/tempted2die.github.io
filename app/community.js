@@ -29,6 +29,7 @@
     });
     return refreshing;
   }
+  Object.assign(A.server, { url: C && C.url, key: C && C.key, ready: !!(C && C.url), token: token, now: function () { return ses && ses.a; }, me: function () { return me; }, uid: function () { try { return JSON.parse(atob(ses.a.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; } catch (e) { return ''; } }, rpc: function (f, a) { return rpc(f, a); }, req: function (u, o) { return req(u, o); } });
   function req(path, opt) { return token().then(function (t) { return http(path, opt, t); }); }
   function rpc(fn, args) { return req('/rest/v1/rpc/' + fn, { json: args || {} }); }
   function sign(paths, bucket) {
